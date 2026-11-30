@@ -43,8 +43,9 @@ class ApiConfig {
   static const String profile = '/api/auth/profile/';
 
   // Plant Catalog (PIC: Aisyah Zayyana Hanifah)
-  static const String plants = '/api/plants/';
-  static String plantDetail(Object id) => '/api/plants/$id/';
+  static const String plants = '/plants/api/';
+  static const String plantOptions = '/plants/api/options/';
+  static String plantDetail(Object id) => '/plants/api/$id/';
 
   // Plant Recommendation (PIC: Deodatus Kevin Sihaloho)
   static const String recommendations = '/api/recommendations/';
