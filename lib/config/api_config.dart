@@ -37,10 +37,10 @@ class ApiConfig {
   static const String home = '/api/home/';
 
   // Accounts & Profile (PIC: Muhammad Nararya Ardhana)
-  static const String authLogin = '/api/auth/login/';
-  static const String authRegister = '/api/auth/register/';
-  static const String authLogout = '/api/auth/logout/';
-  static const String profile = '/api/auth/profile/';
+  static const String authLogin = '/accounts/api/login/';
+  static const String authRegister = '/accounts/api/register/';
+  static const String authLogout = '/accounts/api/logout/';
+  static const String profile = '/accounts/api/me/';
 
   // Plant Catalog (PIC: Aisyah Zayyana Hanifah)
   static const String plants = '/api/plants/';
@@ -59,6 +59,6 @@ class ApiConfig {
   static String careLogDetail(Object id) => '/api/care-logs/$id/';
 
   // Plant Reviews (PIC: Leow Vincent Vintizel)
-  static const String reviews = '/api/reviews/';
+  static String plantReviews(Object plantId) => '/api/plants/$plantId/reviews/';
   static String reviewDetail(Object id) => '/api/reviews/$id/';
 }

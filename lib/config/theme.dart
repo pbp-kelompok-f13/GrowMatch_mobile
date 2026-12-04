@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Color tokens aligned with GrowMatch Web (`static/css/defaults.css`).
 class GrowMatchColors {
