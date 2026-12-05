@@ -1,26 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../config/theme.dart';
-import '../../../services/api_client.dart';
 import '../models/review.dart';
+import '../actions/review_actions.dart';
 
-/// Shows the write/edit review form. Returns `true` once [onSubmit] succeeds.
+/// Shows the write/edit review form. Returns `true` once the review is saved.
 Future<bool?> showReviewDialog(
   BuildContext context, {
+  required String plantId,
   Review? existing,
-  required Future<void> Function(Review draft) onSubmit,
 }) {
   return showDialog<bool>(
     context: context,
-    builder: (_) => _ReviewDialog(existing: existing, onSubmit: onSubmit),
+    builder: (_) => _ReviewDialog(plantId: plantId, existing: existing),
   );
 }
 
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog({this.existing, required this.onSubmit});
+  const _ReviewDialog({required this.plantId, this.existing});
 
+  final String plantId;
   final Review? existing;
-  final Future<void> Function(Review draft) onSubmit;
 
   @override
   State<_ReviewDialog> createState() => _ReviewDialogState();
@@ -38,42 +38,36 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   bool get _editing => widget.existing != null;
 
   @override
-  void dispose() {
-    _comment.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_busy) return;
-    if (_rating == 0) {
-      setState(() => _missingRating = true);
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await widget.onSubmit(
-        Review(rating: _rating, comment: _comment.text.trim()),
-      );
-      if (mounted) Navigator.pop(context, true);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.readableMessage);
-    } on Exception {
-      if (mounted) {
-        setState(
-          () => _error = 'Could not reach the server. Please try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Widget _buildModalHeader(BuildContext context) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // While saving, block Cancel, the close button, back and tapping outside.
+    return PopScope(
+      canPop: !_busy,
+      child: Dialog(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildModalHeader(theme),
+              const SizedBox(height: 8),
+              _buildModalDescription(),
+              const SizedBox(height: 16),
+              _buildRatingInput(theme),
+              const SizedBox(height: 16),
+              _buildCommentInput(),
+              _buildError(),
+              const SizedBox(height: 20),
+              _buildModalExitButtons(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
+  Widget _buildModalHeader(ThemeData theme) {
     final closeButton = IconButton(
       tooltip: 'Close review form',
       icon: const Icon(Icons.close),
@@ -105,6 +99,13 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     );
   }
 
+  Widget _buildModalDescription() {
+    return const Text(
+      'How has this plant treated you? '
+      'Your experience could help someone else grow.',
+    );
+  }
+
   Widget _buildModalStars() {
     return Row(
       children: [
@@ -122,6 +123,38 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           ),
       ],
     );
+  }
+
+  Widget _buildRatingInput(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildModalStars(),
+        Text(
+          _missingRating ? 'Please choose a rating' : 'Choose 1 to 5 stars',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: _missingRating ? theme.colorScheme.error : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCommentInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Your thoughts (optional)'),
+        const SizedBox(height: 8),
+        TextField(controller: _comment, maxLines: 4),
+      ],
+    );
+  }
+
+  Widget _buildError() {
+    if (_error == null) return const SizedBox.shrink();
+
+    return Text(_error!, style: const TextStyle(color: Colors.red));
   }
 
   Widget _buildModalExitButtons() {
@@ -142,46 +175,38 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // While saving, block Cancel, the close button, back and tapping outside.
-    return PopScope(
-      canPop: !_busy,
-      child: Dialog(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildModalHeader(context),
-              const SizedBox(height: 8),
-              const Text(
-                'How has this plant treated you? '
-                'Your experience could help someone else grow.',
-              ),
-              const SizedBox(height: 16),
-              _buildModalStars(),
-              Text(
-                _missingRating
-                    ? 'Please choose a rating'
-                    : 'Choose 1 to 5 stars',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: _missingRating ? theme.colorScheme.error : null,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text('Your thoughts (optional)'),
-              const SizedBox(height: 8),
-              TextField(controller: _comment, maxLines: 4),
-              if (_error != null)
-                Text(_error!, style: const TextStyle(color: Colors.red)),
-              const SizedBox(height: 20),
-              _buildModalExitButtons(),
-            ],
-          ),
-        ),
-      ),
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    if (_rating == 0) {
+      setState(() => _missingRating = true);
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    final error = await saveReview(
+      context,
+      plantId: widget.plantId,
+      existing: widget.existing,
+      review: Review(rating: _rating, comment: _comment.text.trim()),
     );
+    if (!mounted) return;
+
+    if (error == null) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
   }
 }
