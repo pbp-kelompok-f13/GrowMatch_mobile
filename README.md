@@ -169,6 +169,12 @@ flutter devices
 flutter run
 ```
 
+note: untuk command cepat test lokal
+
+```bash
+flutter run -d web-server --web-port 8080 --web-hostname localhost --dart-define=API_BASE_URL=http://localhost:8000
+```
+
 ## Tautan Proyek
 
 - **Desain Figma:** (https://www.figma.com/design/QhkjJXSy9hQMjMsmLPqnjj/GrowMatch?node-id=4004-3&t=QkT7KyLLpikKZoTs-1)

@@ -28,12 +28,13 @@ class _AppShellState extends State<AppShell> {
     'Profile',
   ];
 
-  static const List<Widget> _pages = [
-    HomePage(),
-    CatalogPage(),
-    RecommendationPage(),
-    MyGardenPage(),
-    ProfilePage(),
+  // Not const: HomePage needs _selectTab so its buttons can switch tabs.
+  late final List<Widget> _pages = [
+    HomePage(onSelectTab: _selectTab),
+    const CatalogPage(),
+    const RecommendationPage(),
+    const MyGardenPage(),
+    const ProfilePage(),
   ];
 
   @override

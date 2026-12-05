@@ -79,22 +79,24 @@ class GrowMatchTheme {
       inversePrimary: GrowMatchColors.secondary40,
     );
 
-    // Big text (display, headline, title) uses Plus Jakarta Sans, like the web.
+    // Fonts match the website (`static/css/defaults.css`):
+    // - display, headline: DM Serif Display (--font-heading, h1/h2)
+    // - title:             Plus Jakarta Sans (--font-subheading)
+    // - body, label:       DM Sans (--font-body, also used by buttons)
     final base = ThemeData(useMaterial3: true, colorScheme: colorScheme).textTheme;
-    final jakarta = GoogleFonts.plusJakartaSansTextTheme(base);
-    final textTheme = base.copyWith(
-      displayLarge: jakarta.displayLarge,
-      displayMedium: jakarta.displayMedium,
-      displaySmall: jakarta.displaySmall,
-      headlineLarge: jakarta.headlineLarge,
-      headlineMedium: jakarta.headlineMedium,
-      headlineSmall: jakarta.headlineSmall,
-      titleLarge: jakarta.titleLarge,
-      titleMedium: jakarta.titleMedium,
-      titleSmall: jakarta.titleSmall,
-      labelLarge: jakarta.labelLarge,
-      // labelMedium: jakarta.labelMedium,
-      // labelSmall: jakarta.labelSmall,
+    final heading = GoogleFonts.dmSerifDisplayTextTheme(base);
+    final subheading = GoogleFonts.plusJakartaSansTextTheme(base);
+    final body = GoogleFonts.dmSansTextTheme(base);
+    final textTheme = body.copyWith(
+      displayLarge: heading.displayLarge,
+      displayMedium: heading.displayMedium,
+      displaySmall: heading.displaySmall,
+      headlineLarge: heading.headlineLarge,
+      headlineMedium: heading.headlineMedium,
+      headlineSmall: heading.headlineSmall,
+      titleLarge: subheading.titleLarge,
+      titleMedium: subheading.titleMedium,
+      titleSmall: subheading.titleSmall,
     );
 
     return ThemeData(
@@ -133,7 +135,7 @@ class GrowMatchTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(pillRadius),
           ),
-          textStyle: const TextStyle(
+          textStyle: GoogleFonts.dmSans(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -148,7 +150,7 @@ class GrowMatchTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(pillRadius),
           ),
-          textStyle: const TextStyle(
+          textStyle: GoogleFonts.dmSans(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -162,7 +164,7 @@ class GrowMatchTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(pillRadius),
           ),
-          textStyle: const TextStyle(
+          textStyle: GoogleFonts.dmSans(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -201,7 +203,7 @@ class GrowMatchTheme {
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
-          return TextStyle(
+          return GoogleFonts.dmSans(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected
@@ -222,7 +224,7 @@ class GrowMatchTheme {
         backgroundColor: GrowMatchColors.secondary10,
         selectedColor: GrowMatchColors.secondary20,
         side: const BorderSide(color: GrowMatchColors.primary20),
-        labelStyle: const TextStyle(
+        labelStyle: GoogleFonts.dmSans(
           color: GrowMatchColors.primaryBase,
           fontWeight: FontWeight.w500,
         ),
@@ -236,7 +238,7 @@ class GrowMatchTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: GrowMatchColors.primaryBase,
-        contentTextStyle: const TextStyle(color: GrowMatchColors.paper),
+        contentTextStyle: GoogleFonts.dmSans(color: GrowMatchColors.paper),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
