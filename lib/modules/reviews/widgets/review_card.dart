@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../config/theme.dart';
 import '../actions/review_actions.dart';
 import '../models/review.dart';
 import 'star_rating.dart';
@@ -60,6 +61,13 @@ class ReviewCard extends StatelessWidget {
 
   Widget _buildReviewMetadata(ThemeData theme) {
     final created = review.createdAt?.toLocal();
+    final updated = review.updatedAt?.toLocal();
+    // Both timestamps are set on creation, microseconds apart, so only a
+    // gap of at least a minute counts as a real edit.
+    final edited =
+        created != null &&
+        updated != null &&
+        updated.difference(created).inMinutes >= 1;
 
     return Expanded(
       child: Column(
@@ -73,7 +81,9 @@ class ReviewCard extends StatelessWidget {
           ),
           if (created != null)
             Text(
-              formatReviewDate(created),
+              edited
+                  ? '${formatReviewDate(created)} · Edited'
+                  : formatReviewDate(created),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -102,6 +112,8 @@ class ReviewCard extends StatelessWidget {
     );
 
     return Card.outlined(
+      // Tint your own reviews so they stand out.
+      color: isOwn ? GrowMatchColors.secondary10 : null,
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(20),

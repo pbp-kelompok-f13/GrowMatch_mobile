@@ -16,19 +16,34 @@ class PlantReviewsSection extends StatefulWidget {
   final String plantId;
 
   @override
-  State<PlantReviewsSection> createState() => _PlantReviewsSectionState();
+  State<PlantReviewsSection> createState() => PlantReviewsSectionState();
 }
 
-class _PlantReviewsSectionState extends State<PlantReviewsSection> {
+/// Public so a page can call [refresh] (e.g. for pull to refresh).
+class PlantReviewsSectionState extends State<PlantReviewsSection> {
   late Future<List<Review>> _reviewsFuture = _loadReviews();
 
-  Future<List<Review>> _loadReviews() =>
-      context.read<ApiClient>().getReviews(widget.plantId);
+  /// Loads the reviews, newest first (like the website).
+  Future<List<Review>> _loadReviews() async {
+    final reviews = await context.read<ApiClient>().getReviews(widget.plantId);
+    reviews.sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+    return reviews;
+  }
 
   void _reloadReviews() {
     setState(() {
       _reviewsFuture = _loadReviews();
     });
+  }
+
+  /// Reloads the reviews and finishes when they have loaded.
+  Future<void> refresh() async {
+    _reloadReviews();
+    try {
+      await _reviewsFuture;
+    } on Object {
+      // The FutureBuilder already shows the error, so don't throw it again.
+    }
   }
 
   @override
