@@ -4,16 +4,22 @@ import 'api_client.dart';
 
 /// Holds the in-memory authentication token for the current session.
 class AuthState extends ChangeNotifier {
-  AuthState(this._apiClient, {String? initialToken}) : _token = initialToken;
+  AuthState(this._apiClient, {String? initialToken, String? initialUsername})
+    : _token = initialToken,
+      _username = initialUsername;
 
   final ApiClient _apiClient;
   String? _token;
+  String? _username;
 
   String? get token => _token;
+  String? get username => _username;
   bool get isLoggedIn => _token != null;
 
   Future<void> login(String username, String password) async {
-    _token = await _apiClient.obtainToken(username, password);
+    final result = await _apiClient.obtainToken(username, password);
+    _token = result.token;
+    _username = result.username;
     notifyListeners();
   }
 
@@ -31,10 +37,11 @@ class AuthState extends ChangeNotifier {
 
     try {
       await _apiClient.logout(token: current);
-    } on ApiException {
+    } on Exception {
       // Continue with local logout even if server logout fails.
     } finally {
       _token = null;
+      _username = null;
       notifyListeners();
     }
   }

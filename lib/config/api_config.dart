@@ -11,8 +11,9 @@ class ApiConfig {
     defaultValue: 'https://muhammad-nararya51-growmatch.pws.cs.ui.ac.id',
   );
 
-  static String get normalizedBaseUrl =>
-      baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+  static String get normalizedBaseUrl => baseUrl.endsWith('/')
+      ? baseUrl.substring(0, baseUrl.length - 1)
+      : baseUrl;
 
   /// Builds a full URL string from a relative API path.
   static String url(String path) {
@@ -41,16 +42,19 @@ class ApiConfig {
   static const String authRegister = '/accounts/api/register/';
   static const String authLogout = '/accounts/api/logout/';
   static const String profile = '/accounts/api/me/';
+  static const String changePassword = '/accounts/api/change-password/';
 
   // Plant Catalog (PIC: Aisyah Zayyana Hanifah)
-  static const String plants = '/api/plants/';
-  static String plantDetail(Object id) => '/api/plants/$id/';
+  static const String plants = '/plants/api/';
+  static const String plantOptions = '/plants/api/options/';
+  static String plantDetail(Object id) => '/plants/api/$id/';
 
   // Plant Recommendation (PIC: Deodatus Kevin Sihaloho)
-  static const String recommendations = '/api/recommendations/';
-  static String recommendationDetail(String id) => '/api/recommendations/$id/';
+  static const String recommendations = '/recommendation/api/';
+  static const String recommendationOptions = '/recommendation/api/options/';
+  static String recommendationDetail(String id) => '/recommendation/api/$id/';
   static String recommendationPlants(String id) =>
-      '/api/recommendations/$id/plants/';
+      '/recommendation/api/$id/plants/';
 
   // My Garden & Care Log (PIC: Kaysan Salman Ali Kusumah)
   static const String myGarden = '/api/my-garden/';
@@ -59,6 +63,6 @@ class ApiConfig {
   static String careLogDetail(Object id) => '/api/care-logs/$id/';
 
   // Plant Reviews (PIC: Leow Vincent Vintizel)
-  static String plantReviews(Object plantId) => '/api/plants/$plantId/reviews/';
-  static String reviewDetail(Object id) => '/api/reviews/$id/';
+  static String plantReviews(Object plantId) => '/reviews/api/plants/$plantId/';
+  static String reviewDetail(Object id) => '/reviews/api/$id/';
 }
