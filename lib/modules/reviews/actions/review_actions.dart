@@ -36,7 +36,7 @@ Future<bool> editReview(BuildContext context, Review review) async {
 }
 
 Future<bool> deleteReview(BuildContext context, Review review) async {
-  final confirmed = await confirmDelete(context);
+  final confirmed = await _confirmDelete(context);
   if (confirmed != true || !context.mounted) return false;
 
   final api = context.read<ApiClient>();
@@ -68,8 +68,8 @@ Future<bool> deleteReview(BuildContext context, Review review) async {
   return false;
 }
 
-Future<bool?> confirmDelete(BuildContext context) async {
-  return await showDialog<bool>(
+Future<bool?> _confirmDelete(BuildContext context) {
+  return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Delete this review?'),

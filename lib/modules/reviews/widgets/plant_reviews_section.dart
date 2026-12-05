@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../config/theme.dart';
 import '../../../services/api_client.dart';
 import '../../../services/auth_state.dart';
-import '../models/review.dart';
 import '../actions/review_actions.dart';
-import '../../../config/theme.dart';
+import '../models/review.dart';
 import 'review_card.dart';
 import 'star_rating.dart';
 
@@ -51,17 +51,23 @@ class _PlantReviewsSectionState extends State<PlantReviewsSection> {
     BuildContext context,
     AsyncSnapshot<List<Review>> snapshot,
   ) {
-    if (snapshot.connectionState != ConnectionState.done) {
-      return const Center(child: CircularProgressIndicator());
+    final finished = snapshot.connectionState == ConnectionState.done;
+
+    if (snapshot.hasError && finished) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text("Couldn't load reviews."),
+            TextButton(onPressed: _reloadReviews, child: const Text('Retry')),
+          ],
+        ),
+      );
     }
 
-    if (snapshot.hasError) {
-      return Column(
-        children: [
-          const Text("Couldn't load reviews."),
-          TextButton(onPressed: _reloadReviews, child: const Text('Retry')),
-        ],
-      );
+    // While reloading, keep showing the old reviews instead of a spinner.
+    if (!snapshot.hasData) {
+      return const Center(child: CircularProgressIndicator());
     }
 
     return _buildContent(context, snapshot.data!);
@@ -79,14 +85,16 @@ class _PlantReviewsSectionState extends State<PlantReviewsSection> {
         const SizedBox(height: 24),
         _buildSummary(theme, reviews),
         const SizedBox(height: 48),
-        _buildWriteReviewButton(auth.isLoggedIn),
+        _buildWriteReviewButton(theme, auth.isLoggedIn),
         const SizedBox(height: 24),
-        _buildListHeader(reviews.length, theme),
+        _buildListHeader(theme),
         const SizedBox(height: 16),
-        _buildList(reviews, auth.username, auth.isLoggedIn),
+        _buildList(theme, reviews, auth),
       ],
     );
   }
+
+  String _reviewCount(int count) => count == 1 ? '1 review' : '$count reviews';
 
   Widget _buildTitle(ThemeData theme) {
     return Text(
@@ -98,9 +106,18 @@ class _PlantReviewsSectionState extends State<PlantReviewsSection> {
   }
 
   Widget _buildSummary(ThemeData theme, List<Review> reviews) {
-    final average = reviews.isEmpty
-        ? 0.0
-        : reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
+    if (reviews.isEmpty) {
+      return Text(
+        'No ratings yet',
+        style: theme.textTheme.displayMedium?.copyWith(
+          color: GrowMatchColors.accentBase,
+          fontWeight: FontWeight.bold,
+        ),
+      );
+    }
+
+    final average =
+        reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
 
     final averageDisplay = Text(
       average.toStringAsFixed(1),
@@ -118,9 +135,9 @@ class _PlantReviewsSectionState extends State<PlantReviewsSection> {
         StarRating(rating: average, size: 40),
         const SizedBox(height: 4),
         Text(
-          'Based on ${reviews.length} reviews',
+          'Based on ${_reviewCount(reviews.length)}',
           style: theme.textTheme.titleSmall?.copyWith(
-            color: GrowMatchColors.accent70
+            color: GrowMatchColors.accent70,
           ),
         ),
       ],
@@ -135,38 +152,43 @@ class _PlantReviewsSectionState extends State<PlantReviewsSection> {
     );
   }
 
-  Widget _buildWriteReviewButton(bool isLoggedIn) {
+  Widget _buildWriteReviewButton(ThemeData theme, bool isLoggedIn) {
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.all(16),
-          textStyle: Theme.of(context).textTheme.titleMedium
+          textStyle: theme.textTheme.titleMedium,
         ),
         onPressed: () async {
           if (await writeReview(context, widget.plantId)) _reloadReviews();
         },
-        child: Text(
-          isLoggedIn ? 'Write a review' : 'Login to write a review',
-          textAlign: TextAlign.center,
-        ),
+        child: Text(isLoggedIn ? 'Write a review' : 'Login to write a review'),
       ),
     );
   }
 
-  Widget _buildListHeader(int reviewCount, ThemeData theme) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text('All reviews', style: theme.textTheme.titleMedium),
-        Text('$reviewCount reviews', style: theme.textTheme.titleMedium),
-      ],
+  Widget _buildListHeader(ThemeData theme) {
+    return Text(
+      'All reviews',
+      style: theme.textTheme.titleMedium?.copyWith(
+        color: GrowMatchColors.secondaryBase,
+      ),
     );
   }
 
-  Widget _buildList(List<Review> reviews, String? username, bool isLoggedIn) {
+  Widget _buildList(ThemeData theme, List<Review> reviews, AuthState auth) {
     if (reviews.isEmpty) {
-      return Text('No reviews yet. Be the first to share your experience!');
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 60),
+          child: Text(
+            'No reviews yet. Be the first to share your experience!',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge,
+          ),
+        ),
+      );
     }
 
     return ListView.builder(
@@ -178,7 +200,7 @@ class _PlantReviewsSectionState extends State<PlantReviewsSection> {
 
         return ReviewCard(
           review: review,
-          isOwn: isLoggedIn && review.username == username,
+          isOwn: auth.isLoggedIn && review.username == auth.username,
           onChanged: _reloadReviews,
         );
       },

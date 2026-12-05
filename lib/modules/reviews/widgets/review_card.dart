@@ -5,8 +5,18 @@ import '../models/review.dart';
 import 'star_rating.dart';
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 class ReviewCard extends StatelessWidget {
@@ -37,9 +47,7 @@ class ReviewCard extends StatelessWidget {
       onPressed: () async {
         if (await deleteReview(context, review)) onChanged();
       },
-      style: TextButton.styleFrom(
-        foregroundColor: theme.colorScheme.error,
-      ),
+      style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
       icon: const Icon(Icons.delete_outline, size: 16),
       label: const Text('Delete'),
     );

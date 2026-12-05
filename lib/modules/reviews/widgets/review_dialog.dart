@@ -2,10 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/theme.dart';
-import '../models/review.dart';
-
 import '../../../services/api_client.dart';
 import '../../../services/auth_state.dart';
+import '../models/review.dart';
 
 /// Shows the write/edit review form. Returns `true` once the review is saved.
 Future<bool?> showReviewDialog(
@@ -67,7 +66,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       canPop: !_busy,
       child: Dialog(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
+          constraints: const BoxConstraints(maxWidth: 400),
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: modalContent,
@@ -226,12 +225,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       _error = null;
     });
 
-    final error = await saveReview(
-      context,
-      plantId: widget.plantId,
-      existing: widget.existing,
-      review: Review(rating: _rating, comment: _comment.text.trim()),
-    );
+    final error = await _saveReview();
     if (!mounted) return;
 
     if (error == null) {
@@ -244,24 +238,20 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     });
   }
 
-  /// Sends a new review, or an edit of [existing], to the server.
+  /// Sends the new or edited review to the server.
   /// Returns an error message, or null if saved.
-  Future<String?> saveReview(
-    BuildContext context, {
-    required String plantId,
-    Review? existing,
-    required Review review,
-  }) async {
+  Future<String?> _saveReview() async {
     final api = context.read<ApiClient>();
     final auth = context.read<AuthState>();
     final token = auth.token;
     if (token == null) return 'Please log in again.';
 
+    final review = Review(rating: _rating, comment: _comment.text.trim());
     try {
-      if (existing != null) {
-        await api.updateReview(existing.id!, review, token: token);
+      if (_editing) {
+        await api.updateReview(widget.existing!.id!, review, token: token);
       } else {
-        await api.createReview(plantId, review, token: token);
+        await api.createReview(widget.plantId, review, token: token);
       }
       return null;
     } on ApiException catch (e) {

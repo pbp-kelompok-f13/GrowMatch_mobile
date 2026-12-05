@@ -2,7 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'review.g.dart';
 
-/// Model ulasan tanaman dari endpoint `/api/plants/<id>/reviews/`.
+/// Model ulasan tanaman dari endpoint `/reviews/api/plants/<id>/`.
 @JsonSerializable(fieldRename: FieldRename.snake)
 class Review {
   const Review({
