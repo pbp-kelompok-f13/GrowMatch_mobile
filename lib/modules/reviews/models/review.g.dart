@@ -10,6 +10,7 @@ Review _$ReviewFromJson(Map<String, dynamic> json) => Review(
   id: (json['id'] as num?)?.toInt(),
   plant: json['plant'] as String?,
   user: (json['user'] as num?)?.toInt(),
+  username: json['username'] as String? ?? '',
   rating: (json['rating'] as num).toInt(),
   comment: json['comment'] as String? ?? '',
   createdAt: json['created_at'] == null

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
+import '../modules/catalog/models/plant.dart';
 import '../modules/reviews/models/review.dart';
 
 /// Exception thrown when an API request returns a non-2xx status code.
@@ -11,6 +12,24 @@ class ApiException implements Exception {
 
   final int statusCode;
   final String message;
+
+  /// The backend's error text, suitable for showing to the user.
+  String get readableMessage {
+    try {
+      final body = jsonDecode(message);
+      if (body is Map) {
+        for (final key in ['message', 'detail']) {
+          if (body[key] is String) return body[key] as String;
+        }
+        for (final value in body.values) {
+          if (value is List && value.isNotEmpty) return value.first.toString();
+        }
+      }
+    } on FormatException {
+      // Not JSON, fall through.
+    }
+    return 'Something went wrong. Please try again.';
+  }
 
   @override
   String toString() => 'ApiException($statusCode): $message';
@@ -24,7 +43,10 @@ class ApiClient {
 
   // Accounts (PIC: Muhammad Nararya Ardhana)
 
-  Future<String> obtainToken(String username, String password) async {
+  Future<({String token, String username})> obtainToken(
+    String username,
+    String password,
+  ) async {
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.authLogin),
       headers: _headers(json: true),
@@ -32,7 +54,11 @@ class ApiClient {
     );
     _ensureSuccess(response);
 
-    return (_decode(response) as Map<String, dynamic>)['token'] as String;
+    final body = _decode(response) as Map<String, dynamic>;
+    return (
+      token: body['token'] as String,
+      username: body['username'] as String? ?? username,
+    );
   }
 
   /// Creates a new account.
@@ -59,6 +85,23 @@ class ApiClient {
       headers: _headers(token: token),
     );
     _ensureSuccess(response);
+  }
+
+  // Plant Catalog (PIC: Aisyah Zayyana Hanifah)
+
+  Future<List<Plant>> getPlants({String? search}) async {
+    final response = await _client.get(
+      ApiConfig.uri(
+        ApiConfig.plants,
+        search == null || search.isEmpty ? null : {'search': search},
+      ),
+      headers: _headers(),
+    );
+    _ensureSuccess(response);
+
+    return (_decode(response) as List<dynamic>)
+        .map((item) => Plant.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   // Plant Reviews (PIC: Leow Vincent Vintizel)

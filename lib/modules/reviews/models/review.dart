@@ -9,6 +9,7 @@ class Review {
     this.id,
     this.plant,
     this.user,
+    this.username = '',
     required this.rating,
     this.comment = '',
     this.createdAt,
@@ -25,6 +26,9 @@ class Review {
 
   @JsonKey(includeToJson: false)
   final int? user;
+
+  @JsonKey(includeToJson: false, defaultValue: '')
+  final String username;
 
   final int rating;
 
