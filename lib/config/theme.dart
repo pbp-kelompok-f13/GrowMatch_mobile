@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Color tokens aligned with GrowMatch Web (`static/css/defaults.css`).
@@ -78,21 +79,40 @@ class GrowMatchTheme {
       inversePrimary: GrowMatchColors.secondary40,
     );
 
+    // Big text (display, headline, title) uses Plus Jakarta Sans, like the web.
+    final base = ThemeData(useMaterial3: true, colorScheme: colorScheme).textTheme;
+    final jakarta = GoogleFonts.plusJakartaSansTextTheme(base);
+    final textTheme = base.copyWith(
+      displayLarge: jakarta.displayLarge,
+      displayMedium: jakarta.displayMedium,
+      displaySmall: jakarta.displaySmall,
+      headlineLarge: jakarta.headlineLarge,
+      headlineMedium: jakarta.headlineMedium,
+      headlineSmall: jakarta.headlineSmall,
+      titleLarge: jakarta.titleLarge,
+      titleMedium: jakarta.titleMedium,
+      titleSmall: jakarta.titleSmall,
+      labelLarge: jakarta.labelLarge,
+      // labelMedium: jakarta.labelMedium,
+      // labelSmall: jakarta.labelSmall,
+    );
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      textTheme: textTheme,
       scaffoldBackgroundColor: GrowMatchColors.paper,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: GrowMatchColors.paper,
         foregroundColor: GrowMatchColors.ink,
         elevation: 0,
         scrolledUnderElevation: 1,
         surfaceTintColor: GrowMatchColors.primary10,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: GoogleFonts.plusJakartaSans(
           color: GrowMatchColors.ink,
           fontSize: 20,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           letterSpacing: -0.3,
         ),
       ),

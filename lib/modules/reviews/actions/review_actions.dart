@@ -35,38 +35,6 @@ Future<bool> editReview(BuildContext context, Review review) async {
   return true;
 }
 
-/// Sends a new review, or an edit of [existing], to the server.
-/// Returns an error message, or null if saved.
-Future<String?> saveReview(
-  BuildContext context, {
-  required String plantId,
-  Review? existing,
-  required Review review,
-}) async {
-  final api = context.read<ApiClient>();
-  final auth = context.read<AuthState>();
-  final token = auth.token;
-  if (token == null) return 'Please log in again.';
-
-  try {
-    if (existing != null) {
-      await api.updateReview(existing.id!, review, token: token);
-    } else {
-      await api.createReview(plantId, review, token: token);
-    }
-    return null;
-  } on ApiException catch (e) {
-    // An expired or invalid token: log out and ask the user to log in again
-    if (e.statusCode == 401) {
-      await auth.logout();
-      return 'Please log in again.';
-    }
-    return e.readableMessage;
-  } on Exception {
-    return 'Could not reach the server. Please try again.';
-  }
-}
-
 Future<bool> deleteReview(BuildContext context, Review review) async {
   final confirmed = await confirmDelete(context);
   if (confirmed != true || !context.mounted) return false;

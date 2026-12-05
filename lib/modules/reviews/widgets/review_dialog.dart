@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../config/theme.dart';
 import '../models/review.dart';
-import '../actions/review_actions.dart';
+
+import '../../../services/api_client.dart';
+import '../../../services/auth_state.dart';
 
 /// Shows the write/edit review form. Returns `true` once the review is saved.
 Future<bool?> showReviewDialog(
@@ -40,27 +43,34 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // While saving, block Cancel, the close button, back and tapping outside.
+
+    final modalContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildModalHeader(theme),
+        const SizedBox(height: 8),
+        _buildModalDescription(),
+        const SizedBox(height: 16),
+        _buildRatingInput(theme),
+        const SizedBox(height: 16),
+        _buildCommentInput(),
+        _buildError(),
+        const SizedBox(height: 20),
+        _buildModalExitButtons(),
+        const SizedBox(height: 20),
+      ],
+    );
+
+    // While saving, block actions.
     return PopScope(
       canPop: !_busy,
       child: Dialog(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildModalHeader(theme),
-              const SizedBox(height: 8),
-              _buildModalDescription(),
-              const SizedBox(height: 16),
-              _buildRatingInput(theme),
-              const SizedBox(height: 16),
-              _buildCommentInput(),
-              _buildError(),
-              const SizedBox(height: 20),
-              _buildModalExitButtons(),
-            ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: modalContent,
           ),
         ),
       ),
@@ -74,27 +84,33 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       onPressed: _busy ? null : () => Navigator.pop(context),
     );
 
-    final title = Text(
-      _editing ? 'Edit your review' : 'Write a review',
-      style: theme.textTheme.titleLarge,
+    final title = Padding(
+      padding: EdgeInsets.symmetric(vertical: 10),
+      child: Text(
+        _editing ? 'Edit your review' : 'Write a review',
+        style: theme.textTheme.headlineLarge?.copyWith(
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
 
     final eyebrow = Text(
       'Grow together',
-      style: theme.textTheme.labelMedium?.copyWith(
+      style: theme.textTheme.labelLarge?.copyWith(
         color: GrowMatchColors.secondaryBase,
       ),
     );
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [eyebrow, title],
-          ),
+        Row(
+          children: [
+            Expanded(child: eyebrow),
+            closeButton,
+          ],
         ),
-        closeButton,
+        title,
       ],
     );
   }
@@ -107,27 +123,45 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   }
 
   Widget _buildModalStars() {
-    return Row(
-      children: [
-        for (var value = 1; value <= 5; value++)
-          IconButton(
-            tooltip: '$value out of 5 stars',
-            icon: Icon(
-              value <= _rating ? Icons.star : Icons.star_border,
-              color: GrowMatchColors.accentBase,
-            ),
-            onPressed: () => setState(() {
-              _rating = value;
-              _missingRating = false;
-            }),
-          ),
-      ],
+    return Padding(
+      padding: EdgeInsets.all(10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // About 1/8 of the available width, but never below 28 or above 44.
+          final starSize = (constraints.maxWidth / 8).clamp(
+            28.0,
+            double.infinity,
+          );
+
+          return Row(
+            spacing: starSize / 10,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var value = 1; value <= 5; value++)
+                IconButton(
+                  tooltip: '$value out of 5 stars',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: Icon(
+                    value <= _rating ? Icons.star : Icons.star_border,
+                    color: GrowMatchColors.accentBase,
+                    size: starSize,
+                  ),
+                  onPressed: () => setState(() {
+                    _rating = value;
+                    _missingRating = false;
+                  }),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 
   Widget _buildRatingInput(ThemeData theme) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         _buildModalStars(),
         Text(
@@ -168,7 +202,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         const SizedBox(width: 12),
         FilledButton(
           onPressed: _busy ? null : _submit,
-          child: Text(_editing ? 'Save Changes' : 'Submit Review'),
+          child: Text(_editing ? 'Save' : 'Submit'),
         ),
       ],
     );
@@ -208,5 +242,37 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       _busy = false;
       _error = error;
     });
+  }
+
+  /// Sends a new review, or an edit of [existing], to the server.
+  /// Returns an error message, or null if saved.
+  Future<String?> saveReview(
+    BuildContext context, {
+    required String plantId,
+    Review? existing,
+    required Review review,
+  }) async {
+    final api = context.read<ApiClient>();
+    final auth = context.read<AuthState>();
+    final token = auth.token;
+    if (token == null) return 'Please log in again.';
+
+    try {
+      if (existing != null) {
+        await api.updateReview(existing.id!, review, token: token);
+      } else {
+        await api.createReview(plantId, review, token: token);
+      }
+      return null;
+    } on ApiException catch (e) {
+      // An expired or invalid token: log out and ask the user to log in again
+      if (e.statusCode == 401) {
+        await auth.logout();
+        return 'Please log in again.';
+      }
+      return e.readableMessage;
+    } on Exception {
+      return 'Could not reach the server. Please try again.';
+    }
   }
 }
