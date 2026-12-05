@@ -1,4 +1,3 @@
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Color tokens aligned with GrowMatch Web (`static/css/defaults.css`).
@@ -47,6 +46,11 @@ class GrowMatchTheme {
   static const double inputRadius = 14;
   static const double pillRadius = 999;
 
+  // Font families bundled in assets/fonts (see pubspec.yaml).
+  static const String headingFont = 'DM Serif Display';
+  static const String subheadingFont = 'Plus Jakarta Sans';
+  static const String bodyFont = 'DM Sans';
+
   static ThemeData get light {
     const colorScheme = ColorScheme(
       brightness: Brightness.light,
@@ -79,21 +83,21 @@ class GrowMatchTheme {
       inversePrimary: GrowMatchColors.secondary40,
     );
 
-    // Fonts match the website (`static/css/defaults.css`):
-    // - display, headline: DM Serif Display (--font-heading, h1/h2)
+    // Fonts from the website (`static/css/defaults.css`):
+    // - display, headline: DM Serif Display (--font-heading)
     // - title:             Plus Jakarta Sans (--font-subheading)
-    // - body, label:       DM Sans (--font-body, also used by buttons)
+    // - body, label:       DM Sans (--font-body)
     final base = ThemeData(useMaterial3: true, colorScheme: colorScheme).textTheme;
-    final heading = GoogleFonts.dmSerifDisplayTextTheme(base);
-    final subheading = GoogleFonts.plusJakartaSansTextTheme(base);
-    final body = GoogleFonts.dmSansTextTheme(base);
+    final heading = base.apply(fontFamily: headingFont);
+    final subheading = base.apply(fontFamily: subheadingFont);
+    final body = base.apply(fontFamily: bodyFont);
     final textTheme = body.copyWith(
       displayLarge: heading.displayLarge,
       displayMedium: heading.displayMedium,
       displaySmall: heading.displaySmall,
-      headlineLarge: heading.headlineLarge,
-      headlineMedium: heading.headlineMedium,
-      headlineSmall: heading.headlineSmall,
+      headlineLarge: subheading.headlineLarge,
+      headlineMedium: subheading.headlineMedium,
+      headlineSmall: subheading.headlineSmall,
       titleLarge: subheading.titleLarge,
       titleMedium: subheading.titleMedium,
       titleSmall: subheading.titleSmall,
@@ -111,7 +115,8 @@ class GrowMatchTheme {
         scrolledUnderElevation: 1,
         surfaceTintColor: GrowMatchColors.primary10,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.plusJakartaSans(
+        titleTextStyle: const TextStyle(
+          fontFamily: subheadingFont,
           color: GrowMatchColors.ink,
           fontSize: 20,
           fontWeight: FontWeight.w500,
@@ -135,7 +140,8 @@ class GrowMatchTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(pillRadius),
           ),
-          textStyle: GoogleFonts.dmSans(
+          textStyle: const TextStyle(
+            fontFamily: bodyFont,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -150,7 +156,8 @@ class GrowMatchTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(pillRadius),
           ),
-          textStyle: GoogleFonts.dmSans(
+          textStyle: const TextStyle(
+            fontFamily: bodyFont,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -164,7 +171,8 @@ class GrowMatchTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(pillRadius),
           ),
-          textStyle: GoogleFonts.dmSans(
+          textStyle: const TextStyle(
+            fontFamily: bodyFont,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -203,7 +211,8 @@ class GrowMatchTheme {
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
-          return GoogleFonts.dmSans(
+          return TextStyle(
+            fontFamily: bodyFont,
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected
@@ -224,7 +233,8 @@ class GrowMatchTheme {
         backgroundColor: GrowMatchColors.secondary10,
         selectedColor: GrowMatchColors.secondary20,
         side: const BorderSide(color: GrowMatchColors.primary20),
-        labelStyle: GoogleFonts.dmSans(
+        labelStyle: const TextStyle(
+          fontFamily: bodyFont,
           color: GrowMatchColors.primaryBase,
           fontWeight: FontWeight.w500,
         ),
@@ -238,7 +248,10 @@ class GrowMatchTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: GrowMatchColors.primaryBase,
-        contentTextStyle: GoogleFonts.dmSans(color: GrowMatchColors.paper),
+        contentTextStyle: const TextStyle(
+          fontFamily: bodyFont,
+          color: GrowMatchColors.paper,
+        ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),

@@ -1,4 +1,3 @@
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../config/theme.dart';
@@ -7,12 +6,12 @@ import '../../../config/theme.dart';
 const _catalogTab = 1;
 const _recommendationTab = 2;
 
-// Same breakpoint as the website's CSS (`@media (max-width: 800px)`).
 const _wideBreakpoint = 800.0;
 const _maxContentWidth = 1200.0;
 
 /// App version of the website's homepage (`templates/index.html`).
 /// Stacks everything on phones, and goes side by side on wide screens.
+/// All fonts come from the theme's text styles (see `config/theme.dart`).
 class HomePage extends StatelessWidget {
   const HomePage({this.onSelectTab, super.key});
 
@@ -24,17 +23,18 @@ class HomePage extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _wideBreakpoint;
+        final styles = Theme.of(context).textTheme;
 
         return SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildHero(wide),
-              _buildDivider(wide),
-              _buildSteps(wide),
-              _buildExamplePlants(wide),
-              _buildServices(wide),
-              _buildBottomCta(wide),
+              _buildHero(styles, wide),
+              _buildDivider(styles, wide),
+              _buildSteps(styles, wide),
+              _buildExamplePlants(styles, wide),
+              _buildServices(styles, wide),
+              _buildBottomCta(styles, wide),
             ],
           ),
         );
@@ -44,7 +44,7 @@ class HomePage extends StatelessWidget {
 
   // ---------- Sections ----------
 
-  Widget _buildHero(bool wide) {
+  Widget _buildHero(TextTheme styles, bool wide) {
     final additional = Row(
       children: [
         Container(
@@ -55,20 +55,19 @@ class HomePage extends StatelessWidget {
           ),
           child: const Icon(Icons.eco_outlined, color: GrowMatchColors.ink),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 20),
         Expanded(
           child: Text.rich(
             TextSpan(
               text: "Haven't got experience?\n",
-              style: const TextStyle(
+              style: styles.bodyMedium?.copyWith(
                 color: GrowMatchColors.primary50,
-                height: 1.4,
+                height: 1.6,
               ),
               children: [
                 TextSpan(
                   text: "Don't worry, you're in the right place!",
-                  // GoogleFonts loads the real bold file instead of faking it.
-                  style: GoogleFonts.dmSans(
+                  style: styles.bodyMedium?.copyWith(
                     color: GrowMatchColors.ink,
                     fontWeight: FontWeight.bold,
                   ),
@@ -83,18 +82,26 @@ class HomePage extends StatelessWidget {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildEyebrow('Urban Farming & Biodiversity'),
-        const SizedBox(height: 24),
-        _buildHeading('Find your ', 'plant match.', fontSize: wide ? 72 : 48),
-        const SizedBox(height: 16),
-        const Text(
-          'Personalized plant recommendations for your space, '
-          'lifestyle, and vibe',
-          style: TextStyle(color: GrowMatchColors.primary50, fontSize: 16),
+        _buildEyebrow(styles, 'Urban Farming & Biodiversity'),
+        const SizedBox(height: 32),
+        _buildHeading(
+          styles,
+          'Find your ',
+          'plant match.',
+          fontSize: wide ? 72 : 48,
         ),
         const SizedBox(height: 24),
+        Text(
+          'Personalized plant recommendations for your space, '
+          'lifestyle, and vibe',
+          style: styles.bodyLarge?.copyWith(
+            color: GrowMatchColors.primary50,
+            height: 1.6,
+          ),
+        ),
+        const SizedBox(height: 40),
         _buildButtons(primaryColor: GrowMatchColors.accentBase),
-        const SizedBox(height: 32),
+        const SizedBox(height: 48),
         additional,
       ],
     );
@@ -116,25 +123,20 @@ class HomePage extends StatelessWidget {
         ? Row(
             children: [
               Expanded(flex: 10, child: text),
-              const SizedBox(width: 48),
+              const SizedBox(width: 72),
               Expanded(flex: 12, child: thumbnail),
             ],
           )
-        : Column(children: [text, const SizedBox(height: 40), thumbnail]);
+        : Column(children: [text, const SizedBox(height: 56), thumbnail]);
 
     return _buildContained(
-      Padding(
-        padding: wide
-            ? const EdgeInsets.fromLTRB(48, 48, 48, 64)
-            : const EdgeInsets.fromLTRB(24, 32, 24, 32),
-        child: content,
-      ),
+      Padding(padding: _sectionPadding(wide), child: content),
     );
   }
 
-  Widget _buildDivider(bool wide) {
+  Widget _buildDivider(TextTheme styles, bool wide) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 32),
       decoration: const BoxDecoration(
         color: GrowMatchColors.secondary20,
         border: Border.symmetric(
@@ -145,17 +147,18 @@ class HomePage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           // The website hides the first phrase on small screens.
-          if (wide) _buildDividerText('match your environment'),
-          _buildDividerText('match your habits'),
-          _buildDividerText('good for the earth'),
+          if (wide) _buildDividerText(styles, 'match your environment'),
+          _buildDividerText(styles, 'match your habits'),
+          _buildDividerText(styles, 'good for the earth'),
         ],
       ),
     );
   }
 
-  Widget _buildSteps(bool wide) {
+  Widget _buildSteps(TextTheme styles, bool wide) {
     final steps = [
       _buildStep(
+        styles,
         number: '01',
         name: 'Tell us about your space',
         description:
@@ -163,6 +166,7 @@ class HomePage extends StatelessWidget {
             'outdoors? Help us get to know their future home.',
       ),
       _buildStep(
+        styles,
         number: '02',
         name: 'Find your rhythm',
         description:
@@ -170,6 +174,7 @@ class HomePage extends StatelessWidget {
             'you can make time to water your plants.',
       ),
       _buildStep(
+        styles,
         number: '03',
         name: 'Meet your match',
         description:
@@ -180,16 +185,17 @@ class HomePage extends StatelessWidget {
 
     return _buildContained(
       Padding(
-        padding: EdgeInsets.fromLTRB(_side(wide), 56, _side(wide), 32),
+        padding: _sectionPadding(wide),
         child: Column(
           children: [
             _buildHeading(
+              styles,
               'Match with only\n',
               '3 steps',
               fontSize: wide ? 56 : 40,
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: wide ? 48 : 32),
+            SizedBox(height: wide ? 72 : 48),
             _buildRowOrColumn(wide, steps),
           ],
         ),
@@ -197,22 +203,25 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildExamplePlants(bool wide) {
+  Widget _buildExamplePlants(TextTheme styles, bool wide) {
     final cardHeight = wide ? 480.0 : 420.0;
     final plants = [
       _buildPlantCard(
+        styles,
         'snake-plant.jpg',
         'Snake Plant',
         'Dracaena trifasciata',
         height: cardHeight,
       ),
       _buildPlantCard(
+        styles,
         'zz-plant.jpg',
         'ZZ Plant',
         'Zamioculcas zamiifolia',
         height: cardHeight,
       ),
       _buildPlantCard(
+        styles,
         'pothos.jpg',
         'Pothos',
         'Epipremnum aureum',
@@ -225,20 +234,21 @@ class HomePage extends StatelessWidget {
       color: GrowMatchColors.secondary20,
       child: _buildContained(
         Padding(
-          padding: EdgeInsets.fromLTRB(_side(wide), 48, _side(wide), 48),
+          padding: _sectionPadding(wide),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildEyebrow('Know your future roommates'),
-              const SizedBox(height: 24),
+              _buildEyebrow(styles, 'Know your future roommates'),
+              const SizedBox(height: 32),
               _buildHeading(
+                styles,
                 'Green has many shapes',
                 '',
                 fontSize: wide ? 56 : 40,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 40),
               _buildButtons(primaryColor: GrowMatchColors.primaryBase),
-              const SizedBox(height: 32),
+              const SizedBox(height: 56),
               _buildRowOrColumn(wide, plants),
             ],
           ),
@@ -247,44 +257,51 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildServices(bool wide) {
+  Widget _buildServices(TextTheme styles, bool wide) {
     final heading = _buildHeading(
+      styles,
       'Match now, ',
       'Grow',
       after: ' to Life',
       fontSize: wide ? 56 : 40,
     );
-    const intro = Text(
+    final intro = Text(
       "Discover the features we're preparing to support your "
       'gardening journey.',
-      style: TextStyle(color: GrowMatchColors.primary50, fontSize: 16),
+      style: styles.bodyLarge?.copyWith(
+        color: GrowMatchColors.primary50,
+        height: 1.6,
+      ),
     );
 
     final header = wide
         ? Row(
             children: [
               Expanded(flex: 3, child: heading),
-              const SizedBox(width: 32),
-              const Expanded(child: intro),
+              const SizedBox(width: 48),
+              Expanded(child: intro),
             ],
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [heading, const SizedBox(height: 16), intro],
+            children: [heading, const SizedBox(height: 24), intro],
           );
 
     final services = [
       _buildService(
+        styles,
         'A space for your profile',
         'One account to manage your profile and enjoy a more '
             'personalized gardening journey.',
       ),
       _buildService(
+        styles,
         'Your garden, your story',
         'Manage your plant collection and record watering, '
             'fertilizing, and pruning in your care log.',
       ),
       _buildService(
+        styles,
         'Grow Together',
         'Share ratings and your experiences caring for plants. '
             'Learn from fellow plant lovers.',
@@ -293,14 +310,14 @@ class HomePage extends StatelessWidget {
 
     return _buildContained(
       Padding(
-        padding: EdgeInsets.fromLTRB(_side(wide), 56, _side(wide), 24),
+        padding: _sectionPadding(wide),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildEyebrow('Beyond just discovering'),
-            const SizedBox(height: 24),
+            _buildEyebrow(styles, 'Beyond just discovering'),
+            const SizedBox(height: 32),
             header,
-            SizedBox(height: wide ? 40 : 24),
+            SizedBox(height: wide ? 64 : 40),
             _buildRowOrColumn(wide, services),
           ],
         ),
@@ -308,7 +325,7 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildBottomCta(bool wide) {
+  Widget _buildBottomCta(TextTheme styles, bool wide) {
     final image = Container(
       constraints: const BoxConstraints(maxWidth: 400),
       decoration: BoxDecoration(
@@ -339,17 +356,19 @@ class HomePage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildEyebrow(
+          styles,
           'One plant to start it all',
           color: const Color(0xFFADC68F),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 32),
         _buildHeading(
+          styles,
           'Small spaces, Growing Possibilities',
           '',
           fontSize: wide ? 56 : 40,
           color: GrowMatchColors.primary10,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 40),
         button,
       ],
     );
@@ -358,7 +377,7 @@ class HomePage extends StatelessWidget {
         ? Row(
             children: [
               Expanded(child: text),
-              const SizedBox(width: 48),
+              const SizedBox(width: 72),
               Expanded(child: Center(child: image)),
             ],
           )
@@ -366,7 +385,7 @@ class HomePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               text,
-              const SizedBox(height: 32),
+              const SizedBox(height: 48),
               Center(child: image),
             ],
           );
@@ -374,9 +393,9 @@ class HomePage extends StatelessWidget {
     return _buildContained(
       Container(
         margin: wide
-            ? const EdgeInsets.fromLTRB(48, 64, 48, 96)
-            : const EdgeInsets.fromLTRB(16, 32, 16, 48),
-        padding: wide ? const EdgeInsets.all(64) : const EdgeInsets.all(24),
+            ? const EdgeInsets.fromLTRB(64, 64, 64, 120)
+            : const EdgeInsets.fromLTRB(16, 32, 16, 64),
+        padding: wide ? const EdgeInsets.all(80) : const EdgeInsets.all(32),
         decoration: BoxDecoration(
           color: GrowMatchColors.primaryBase,
           borderRadius: BorderRadius.circular(32),
@@ -389,21 +408,27 @@ class HomePage extends StatelessWidget {
   // ---------- Layout helpers ----------
 
   /// One divider phrase; Flexible lets it wrap instead of overflowing.
-  Widget _buildDividerText(String text) {
+  Widget _buildDividerText(TextTheme styles, String text) {
     return Flexible(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: GrowMatchColors.secondaryBase),
+          style: styles.bodyMedium?.copyWith(
+            color: GrowMatchColors.secondaryBase,
+          ),
         ),
       ),
     );
   }
 
-  /// Side padding: roomier on wide screens.
-  double _side(bool wide) => wide ? 48 : 24;
+  /// Side padding, like the website's gutter: roomier on wide screens.
+  double _side(bool wide) => wide ? 64 : 32;
+
+  /// Padding around each section's content.
+  EdgeInsets _sectionPadding(bool wide) =>
+      EdgeInsets.symmetric(horizontal: _side(wide), vertical: wide ? 96 : 64);
 
   /// Centers [child] and stops it from getting wider than [_maxContentWidth].
   Widget _buildContained(Widget child) {
@@ -425,7 +450,7 @@ class HomePage extends StatelessWidget {
     }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 32,
+      spacing: 48,
       children: [for (final child in children) Expanded(child: child)],
     );
   }
@@ -434,19 +459,19 @@ class HomePage extends StatelessWidget {
 
   /// The small uppercase label with a line in front, e.g. "— URBAN FARMING".
   Widget _buildEyebrow(
+    TextTheme styles,
     String text, {
     Color color = GrowMatchColors.secondaryBase,
   }) {
     return Row(
       children: [
         Container(width: 24, height: 1, color: color),
-        const SizedBox(width: 12),
+        const SizedBox(width: 16),
         Expanded(
           child: Text(
             text.toUpperCase(),
-            style: GoogleFonts.dmSans(
+            style: styles.labelMedium?.copyWith(
               color: color,
-              fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 3,
             ),
@@ -456,8 +481,10 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  /// A serif heading; [italic] is shown in pink italics, like the website.
+  /// A big heading (theme's display style); [italic] is shown in pink
+  /// italics, like the website.
   Widget _buildHeading(
+    TextTheme styles,
     String text,
     String italic, {
     String after = '',
@@ -465,7 +492,7 @@ class HomePage extends StatelessWidget {
     Color color = GrowMatchColors.ink,
     TextAlign textAlign = TextAlign.start,
   }) {
-    final style = GoogleFonts.dmSerifDisplay(
+    final style = styles.displaySmall?.copyWith(
       fontSize: fontSize,
       height: 1.1,
       letterSpacing: -1,
@@ -479,8 +506,7 @@ class HomePage extends StatelessWidget {
         children: [
           TextSpan(
             text: italic,
-            style: GoogleFonts.dmSerifDisplay(
-              textStyle: style,
+            style: style?.copyWith(
               fontStyle: FontStyle.italic,
               color: GrowMatchColors.accentBase,
             ),
@@ -511,15 +537,16 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildStep({
+  Widget _buildStep(
+    TextTheme styles, {
     required String number,
     required String name,
     required String description,
   }) {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.only(top: 16),
+      margin: const EdgeInsets.only(bottom: 40),
+      padding: const EdgeInsets.only(top: 32),
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: GrowMatchColors.secondaryBase)),
       ),
@@ -528,24 +555,26 @@ class HomePage extends StatelessWidget {
         children: [
           Text(
             number,
-            style: GoogleFonts.dmSerifDisplay(
+            style: styles.displaySmall?.copyWith(
               fontSize: 48,
               color: GrowMatchColors.secondary50,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
           Text(
             name,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 22,
+            style: styles.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
               color: GrowMatchColors.secondaryBase,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             description,
-            style: const TextStyle(color: GrowMatchColors.secondary50),
+            style: styles.bodyMedium?.copyWith(
+              color: GrowMatchColors.secondary50,
+              height: 1.6,
+            ),
           ),
         ],
       ),
@@ -553,6 +582,7 @@ class HomePage extends StatelessWidget {
   }
 
   Widget _buildPlantCard(
+    TextTheme styles,
     String image,
     String name,
     String scientificName, {
@@ -574,16 +604,15 @@ class HomePage extends StatelessWidget {
       children: [
         Text(
           name,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 28,
+          style: styles.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
             color: GrowMatchColors.primary10,
           ),
         ),
+        const SizedBox(height: 4),
         Text(
           scientificName,
-          style: const TextStyle(
-            fontSize: 18,
+          style: styles.bodyLarge?.copyWith(
             fontStyle: FontStyle.italic,
             color: GrowMatchColors.primary10,
           ),
@@ -602,7 +631,7 @@ class HomePage extends StatelessWidget {
             children: [
               Image.asset('assets/images/home/$image', fit: BoxFit.cover),
               fade,
-              Positioned(left: 24, bottom: 20, child: info),
+              Positioned(left: 28, right: 28, bottom: 28, child: info),
             ],
           ),
         ),
@@ -610,7 +639,7 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildService(String name, String description) {
+  Widget _buildService(TextTheme styles, String name, String description) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 32),
@@ -622,16 +651,18 @@ class HomePage extends StatelessWidget {
         children: [
           Text(
             name,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 22,
+            style: styles.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
               color: GrowMatchColors.secondaryBase,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             description,
-            style: const TextStyle(color: GrowMatchColors.secondary50),
+            style: styles.bodyMedium?.copyWith(
+              color: GrowMatchColors.secondary50,
+              height: 1.6,
+            ),
           ),
         ],
       ),
