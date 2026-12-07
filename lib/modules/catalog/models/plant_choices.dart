@@ -1,4 +1,4 @@
-/// Dropdown choices for the plant form.
+// Dropdown choices for the plant form.
 
 class PlantChoices {
   PlantChoices._();
