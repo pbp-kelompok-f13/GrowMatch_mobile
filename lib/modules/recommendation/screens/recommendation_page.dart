@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../config/theme.dart';
 import '../../../widgets/auth_guard.dart';
+import '../models/recommendation_models.dart';
 import '../widgets/recommendation_eyebrow.dart';
+import 'recommendation_wizard_page.dart';
 
 /// Halaman utama tab Match (`01 - Match Landing`).
 class RecommendationPage extends StatelessWidget {
@@ -22,9 +24,17 @@ class RecommendationPage extends StatelessWidget {
       onStartMatch!();
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Match wizard will open here.')),
+    final created = await Navigator.push<RecommendationRequest>(
+      context,
+      MaterialPageRoute(builder: (_) => const RecommendationWizardPage()),
     );
+    if (created != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Recommendation created for ${created.displayCity}.'),
+        ),
+      );
+    }
   }
 
   Future<void> _handleOpenHistory(BuildContext context) async {
