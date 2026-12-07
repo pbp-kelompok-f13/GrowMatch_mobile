@@ -4,6 +4,7 @@ import '../../../config/theme.dart';
 import '../../../widgets/auth_guard.dart';
 import '../models/recommendation_models.dart';
 import '../widgets/recommendation_eyebrow.dart';
+import 'recommendation_history_page.dart';
 import 'recommendation_result_page.dart';
 import 'recommendation_wizard_page.dart';
 
@@ -33,9 +34,17 @@ class RecommendationPage extends StatelessWidget {
       await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-          builder: (_) => RecommendationResultPage(
+          builder: (resultContext) => RecommendationResultPage(
             recommendationId: created.id,
             initialRecommendation: created,
+            onOpenHistory: () {
+              Navigator.push(
+                resultContext,
+                MaterialPageRoute<void>(
+                  builder: (_) => const RecommendationHistoryPage(),
+                ),
+              );
+            },
           ),
         ),
       );
@@ -49,8 +58,9 @@ class RecommendationPage extends StatelessWidget {
       onOpenHistory!();
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Match history will open here.')),
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const RecommendationHistoryPage()),
     );
   }
 
