@@ -8,6 +8,7 @@ import '../models/recommendation_models.dart';
 import '../widgets/recommendation_eyebrow.dart';
 import '../widgets/recommended_plant_card.dart';
 import '../widgets/stats_band.dart';
+import 'recommendation_edit_page.dart';
 
 /// Layar hasil rekomendasi (`06 - Match Result`) lengkap dengan stats band & status Perenual.
 class RecommendationResultPage extends StatefulWidget {
@@ -168,17 +169,21 @@ class _RecommendationResultPageState extends State<RecommendationResultPage> {
   Future<void> _handleEdit() async {
     final current = _recommendation;
     if (current == null) return;
+    final RecommendationRequest? updated;
     if (widget.onEditPreferences != null) {
-      final updated = await widget.onEditPreferences!(current);
-      if (updated != null && mounted) {
-        setState(() => _recommendation = updated);
-        await _loadResult();
-      }
-      return;
+      updated = await widget.onEditPreferences!(current);
+    } else {
+      updated = await Navigator.push<RecommendationRequest>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RecommendationEditPage(recommendation: current),
+        ),
+      );
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Edit preferences will open here.')),
-    );
+    if (updated != null && mounted) {
+      setState(() => _recommendation = updated);
+      await _loadResult();
+    }
   }
 
   @override

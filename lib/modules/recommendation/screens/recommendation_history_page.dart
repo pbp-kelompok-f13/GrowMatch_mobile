@@ -7,6 +7,7 @@ import '../../../services/auth_state.dart';
 import '../models/recommendation_models.dart';
 import '../widgets/history_card.dart';
 import '../widgets/recommendation_eyebrow.dart';
+import 'recommendation_edit_page.dart';
 import 'recommendation_result_page.dart';
 import 'recommendation_wizard_page.dart';
 
@@ -119,16 +120,20 @@ class _RecommendationHistoryPageState extends State<RecommendationHistoryPage> {
   }
 
   Future<void> _handleEdit(RecommendationRequest item) async {
+    final RecommendationRequest? updated;
     if (widget.onEditRecommendation != null) {
-      final updated = await widget.onEditRecommendation!(item);
-      if (updated != null && mounted) {
-        await _loadHistory();
-      }
-      return;
+      updated = await widget.onEditRecommendation!(item);
+    } else {
+      updated = await Navigator.push<RecommendationRequest>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RecommendationEditPage(recommendation: item),
+        ),
+      );
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Edit preferences will open here.')),
-    );
+    if (updated != null && mounted) {
+      await _loadHistory();
+    }
   }
 
   Future<void> _confirmDelete(RecommendationRequest item) async {
