@@ -167,3 +167,94 @@ class RecommendationOptions {
 
   Map<String, dynamic> toJson() => _$RecommendationOptionsToJson(this);
 }
+
+/// Tanaman hasil scoring dari endpoint `GET /recommendation/api/<id>/plants/`.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class RecommendedPlant {
+  const RecommendedPlant({
+    required this.id,
+    this.detailUrl = '',
+    required this.name,
+    this.scientificName = '',
+    this.imageUrl = '',
+    this.indoor,
+    this.sunlight = '',
+    this.watering = '',
+    this.difficulty = '',
+    this.score = 0,
+    this.matchPercent = 0,
+    this.reasons = const [],
+  });
+
+  factory RecommendedPlant.fromJson(Map<String, dynamic> json) =>
+      _$RecommendedPlantFromJson(json);
+
+  final String id;
+  final String detailUrl;
+  final String name;
+  final String scientificName;
+  final String imageUrl;
+  final bool? indoor;
+  final String sunlight;
+  final String watering;
+  final String difficulty;
+  final double score;
+  final int matchPercent;
+  final List<String> reasons;
+
+  /// Label ringkas cahaya + tingkat perawatan untuk chip di kartu tanaman.
+  String get quickMetaLabel {
+    final parts = <String>[
+      if (sunlight.trim().isNotEmpty) _capitalize(sunlight.trim()),
+      if (difficulty.trim().isNotEmpty) _capitalize(difficulty.trim()),
+    ];
+    return parts.join(' · ');
+  }
+
+  static String _capitalize(String text) {
+    if (text.isEmpty) return text;
+    return '${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
+  Map<String, dynamic> toJson() => _$RecommendedPlantToJson(this);
+}
+
+/// Status fallback pencarian tambahan ke Perenual API.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class PerenualLookupStatus {
+  const PerenualLookupStatus({
+    this.enabled = false,
+    this.lookupsLeft = 0,
+    this.added = 0,
+    this.message = '',
+  });
+
+  factory PerenualLookupStatus.fromJson(Map<String, dynamic> json) =>
+      _$PerenualLookupStatusFromJson(json);
+
+  final bool enabled;
+  final int lookupsLeft;
+  final int added;
+  final String message;
+
+  Map<String, dynamic> toJson() => _$PerenualLookupStatusToJson(this);
+}
+
+/// Respons lengkap endpoint `GET /recommendation/api/<id>/plants/`.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class RecommendationPlantsResponse {
+  const RecommendationPlantsResponse({
+    required this.recommendation,
+    this.plants = const [],
+    this.lookup = const PerenualLookupStatus(),
+  });
+
+  factory RecommendationPlantsResponse.fromJson(Map<String, dynamic> json) =>
+      _$RecommendationPlantsResponseFromJson(json);
+
+  final RecommendationRequest recommendation;
+  final List<RecommendedPlant> plants;
+  final PerenualLookupStatus lookup;
+
+  Map<String, dynamic> toJson() => _$RecommendationPlantsResponseToJson(this);
+}

@@ -116,3 +116,81 @@ Map<String, dynamic> _$RecommendationOptionsToJson(
   'sunlight_filters': instance.sunlightFilters,
   'difficulty_filters': instance.difficultyFilters,
 };
+
+RecommendedPlant _$RecommendedPlantFromJson(Map<String, dynamic> json) =>
+    RecommendedPlant(
+      id: json['id'] as String,
+      detailUrl: json['detail_url'] as String? ?? '',
+      name: json['name'] as String,
+      scientificName: json['scientific_name'] as String? ?? '',
+      imageUrl: json['image_url'] as String? ?? '',
+      indoor: json['indoor'] as bool?,
+      sunlight: json['sunlight'] as String? ?? '',
+      watering: json['watering'] as String? ?? '',
+      difficulty: json['difficulty'] as String? ?? '',
+      score: (json['score'] as num?)?.toDouble() ?? 0,
+      matchPercent: (json['match_percent'] as num?)?.toInt() ?? 0,
+      reasons:
+          (json['reasons'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
+    );
+
+Map<String, dynamic> _$RecommendedPlantToJson(RecommendedPlant instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'detail_url': instance.detailUrl,
+      'name': instance.name,
+      'scientific_name': instance.scientificName,
+      'image_url': instance.imageUrl,
+      'indoor': instance.indoor,
+      'sunlight': instance.sunlight,
+      'watering': instance.watering,
+      'difficulty': instance.difficulty,
+      'score': instance.score,
+      'match_percent': instance.matchPercent,
+      'reasons': instance.reasons,
+    };
+
+PerenualLookupStatus _$PerenualLookupStatusFromJson(
+  Map<String, dynamic> json,
+) => PerenualLookupStatus(
+  enabled: json['enabled'] as bool? ?? false,
+  lookupsLeft: (json['lookups_left'] as num?)?.toInt() ?? 0,
+  added: (json['added'] as num?)?.toInt() ?? 0,
+  message: json['message'] as String? ?? '',
+);
+
+Map<String, dynamic> _$PerenualLookupStatusToJson(
+  PerenualLookupStatus instance,
+) => <String, dynamic>{
+  'enabled': instance.enabled,
+  'lookups_left': instance.lookupsLeft,
+  'added': instance.added,
+  'message': instance.message,
+};
+
+RecommendationPlantsResponse _$RecommendationPlantsResponseFromJson(
+  Map<String, dynamic> json,
+) => RecommendationPlantsResponse(
+  recommendation: RecommendationRequest.fromJson(
+    json['recommendation'] as Map<String, dynamic>,
+  ),
+  plants:
+      (json['plants'] as List<dynamic>?)
+          ?.map((e) => RecommendedPlant.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
+  lookup: json['lookup'] == null
+      ? const PerenualLookupStatus()
+      : PerenualLookupStatus.fromJson(json['lookup'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$RecommendationPlantsResponseToJson(
+  RecommendationPlantsResponse instance,
+) => <String, dynamic>{
+  'recommendation': instance.recommendation,
+  'plants': instance.plants,
+  'lookup': instance.lookup,
+};
