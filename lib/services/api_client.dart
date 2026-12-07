@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../modules/catalog/models/plant.dart';
+import '../modules/catalog/models/plant_draft.dart';
 import '../modules/recommendation/models/recommendation_models.dart';
 import '../modules/reviews/models/review.dart';
 
@@ -58,6 +59,23 @@ class ApiException implements Exception {
     return null;
   }
 
+  /// Per-field messages from a 400 response, e.g. `{'image': 'Upload a JPG…'}`.
+  Map<String, String> get fieldErrors {
+    try {
+      final body = jsonDecode(message);
+      if (body is Map) {
+        return {
+          for (final entry in body.entries)
+            if (entry.value is List && (entry.value as List).isNotEmpty)
+              entry.key.toString(): (entry.value as List).first.toString(),
+        };
+      }
+    } on FormatException {
+      // Not JSON, fall through.
+    }
+    return const {};
+  }
+
   @override
   String toString() => 'ApiException($statusCode): $message';
 }
@@ -70,7 +88,7 @@ class ApiClient {
 
   // Accounts (PIC: Muhammad Nararya Ardhana)
 
-  Future<({String token, String username})> obtainToken(
+  Future<({String token, String username, bool isStaff})> obtainToken(
     String username,
     String password,
   ) async {
@@ -85,6 +103,7 @@ class ApiClient {
     return (
       token: body['token'] as String,
       username: body['username'] as String? ?? username,
+      isStaff: body['is_staff'] as bool? ?? false,
     );
   }
 
@@ -116,12 +135,21 @@ class ApiClient {
 
   // Plant Catalog (PIC: Aisyah Zayyana Hanifah)
 
-  Future<List<Plant>> getPlants({String? search}) async {
+  Future<List<Plant>> getPlants({
+    String? search,
+    String? sunlight,
+    String? watering,
+    String? difficulty,
+  }) async {
+    final params = <String, String>{
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (sunlight != null && sunlight.isNotEmpty) 'sunlight': sunlight,
+      if (watering != null && watering.isNotEmpty) 'watering': watering,
+      if (difficulty != null && difficulty.isNotEmpty) 'difficulty': difficulty,
+    };
+
     final response = await _client.get(
-      ApiConfig.uri(
-        ApiConfig.plants,
-        search == null || search.isEmpty ? null : {'search': search},
-      ),
+      ApiConfig.uri(ApiConfig.plants, params),
       headers: _headers(),
     );
     _ensureSuccess(response);
@@ -129,6 +157,83 @@ class ApiClient {
     return (_decode(response) as List<dynamic>)
         .map((item) => Plant.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Retrieves one plant by its ID.
+  Future<Plant> getPlant(String id) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.plantDetail(id)),
+      headers: _headers(),
+    );
+    _ensureSuccess(response);
+
+    return Plant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Retrieves distinct light / watering / difficulty values for filter dropdowns.
+  Future<PlantFilterOptions> getPlantOptions() async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.plantOptions),
+      headers: _headers(),
+    );
+    _ensureSuccess(response);
+
+    return PlantFilterOptions.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
+  }
+
+  /// Staff only. Creates a new plant in the catalog.
+  Future<Plant> createPlant(PlantDraft draft, {required String token}) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.plants),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode(draft.toJson()),
+    );
+    _ensureSuccess(response);
+
+    return Plant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Staff only. Fields left empty are cleared; the image is left untouched.
+  Future<Plant> updatePlant(
+    String id,
+    PlantDraft draft, {
+    required String token,
+  }) async {
+    final response = await _client.patch(
+      ApiConfig.uri(ApiConfig.plantDetail(id)),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode(draft.toJson()),
+    );
+    _ensureSuccess(response);
+
+    return Plant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Staff only. Deletes a plant from the catalog.
+  Future<void> deletePlant(String id, {required String token}) async {
+    final response = await _client.delete(
+      ApiConfig.uri(ApiConfig.plantDetail(id)),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+  }
+
+  // My Garden (PIC: Kaysan Salman Ali Kusumah)
+
+  /// Adds a catalog plant to the signed-in user's garden.
+  ///
+  /// Expects `POST /api/my-garden/` with `{"plant": "<uuid>"}` (see
+  /// [ApiConfig.myGarden]). Callers should treat 404/405 as "the garden API is
+  /// not available yet".
+  Future<void> addToGarden(String plantId, {required String token}) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.myGarden),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode({'plant': plantId}),
+    );
+    _ensureSuccess(response);
   }
 
   // Plant Reviews (PIC: Leow Vincent Vintizel)
@@ -273,6 +378,7 @@ class ApiClient {
       'watering_frequency': ?wateringFrequency,
       'experience_level': ?experienceLevel,
     };
+
     final response = await _client.patch(
       ApiConfig.uri(ApiConfig.recommendationDetail(id)),
       headers: _headers(token: token, json: true),
@@ -306,6 +412,7 @@ class ApiClient {
       if (sunlight != null && sunlight.isNotEmpty) 'sunlight': sunlight,
       if (difficulty != null && difficulty.isNotEmpty) 'difficulty': difficulty,
     };
+
     final response = await _client.get(
       ApiConfig.uri(
         ApiConfig.recommendationPlants(id),
