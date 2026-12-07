@@ -34,16 +34,35 @@ class _RecommendationResultPageState extends State<RecommendationResultPage> {
   RecommendationRequest? _recommendation;
   List<RecommendedPlant> _plants = const [];
   PerenualLookupStatus _lookup = const PerenualLookupStatus();
+  RecommendationOptions _options = RecommendationOptions.defaults;
 
+  String _selectedSunlight = '';
+  String _selectedDifficulty = '';
   bool _isLoading = true;
   bool _isDeleting = false;
   String? _error;
+
+  bool get _hasActiveFilters =>
+      _selectedSunlight.isNotEmpty || _selectedDifficulty.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     _recommendation = widget.initialRecommendation;
+    _loadOptions();
     _loadResult();
+  }
+
+  Future<void> _loadOptions() async {
+    try {
+      final fetched = await context
+          .read<ApiClient>()
+          .getRecommendationOptions();
+      if (!mounted) return;
+      setState(() => _options = fetched);
+    } on Exception {
+      // Keep RecommendationOptions.defaults when options endpoint is unavailable.
+    }
   }
 
   Future<void> _loadResult() async {
@@ -65,6 +84,8 @@ class _RecommendationResultPageState extends State<RecommendationResultPage> {
       final response = await context.read<ApiClient>().getRecommendationPlants(
         widget.recommendationId,
         token: token,
+        sunlight: _selectedSunlight,
+        difficulty: _selectedDifficulty,
       );
       if (!mounted) return;
       setState(() {
@@ -260,6 +281,34 @@ class _RecommendationResultPageState extends State<RecommendationResultPage> {
                 const SizedBox(height: 12),
                 _PerenualLookupBanner(lookup: _lookup),
               ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _FilterDropdown(
+                      label: 'Sunlight',
+                      value: _selectedSunlight,
+                      options: _options.sunlightFilters,
+                      onChanged: (value) {
+                        setState(() => _selectedSunlight = value);
+                        _loadResult();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _FilterDropdown(
+                      label: 'Care level',
+                      value: _selectedDifficulty,
+                      options: _options.difficultyFilters,
+                      onChanged: (value) {
+                        setState(() => _selectedDifficulty = value);
+                        _loadResult();
+                      },
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
               _buildPlantsBody(),
             ],
@@ -316,14 +365,33 @@ class _RecommendationResultPageState extends State<RecommendationResultPage> {
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: GrowMatchColors.primary20),
         ),
-        child: const Text(
-          'No matching plants yet.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: GrowMatchTheme.bodyFont,
-            fontSize: 14,
-            color: GrowMatchColors.primary50,
-          ),
+        child: Column(
+          children: [
+            Text(
+              _hasActiveFilters
+                  ? 'No matching plants yet for these filters.'
+                  : 'No matching plants yet.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: GrowMatchTheme.bodyFont,
+                fontSize: 14,
+                color: GrowMatchColors.primary50,
+              ),
+            ),
+            if (_hasActiveFilters) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () {
+                  setState(() {
+                    _selectedSunlight = '';
+                    _selectedDifficulty = '';
+                  });
+                  _loadResult();
+                },
+                child: const Text('Reset filters'),
+              ),
+            ],
+          ],
         ),
       );
     }
@@ -351,6 +419,75 @@ class _RecommendationResultPageState extends State<RecommendationResultPage> {
       );
     }
     return Column(children: rows);
+  }
+}
+
+class _FilterDropdown extends StatelessWidget {
+  const _FilterDropdown({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+  final List<RecommendationOptionItem> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final validValues = {'', ...options.map((o) => o.value)};
+    final currentValue = validValues.contains(value) ? value : '';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: GrowMatchColors.primary20),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: currentValue,
+          isExpanded: true,
+          icon: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 18,
+            color: GrowMatchColors.primaryBase,
+          ),
+          style: const TextStyle(
+            fontFamily: GrowMatchTheme.bodyFont,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: GrowMatchColors.primaryBase,
+          ),
+          items: [
+            DropdownMenuItem<String>(
+              value: '',
+              child: Text(
+                '$label: All',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            ...options.map(
+              (opt) => DropdownMenuItem<String>(
+                value: opt.value,
+                child: Text(
+                  '$label: ${opt.label}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+          onChanged: (selected) {
+            if (selected != null && selected != currentValue) {
+              onChanged(selected);
+            }
+          },
+        ),
+      ),
+    );
   }
 }
 
