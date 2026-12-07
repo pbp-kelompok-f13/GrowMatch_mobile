@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../modules/catalog/models/plant.dart';
+import '../modules/recommendation/models/recommendation_models.dart';
 import '../modules/reviews/models/review.dart';
 
 /// Exception thrown when an API request returns a non-2xx status code.
@@ -180,6 +181,143 @@ class ApiClient {
       headers: _headers(token: token),
     );
     _ensureSuccess(response);
+  }
+
+  // Plant Recommendation (PIC: Deodatus Kevin Sihaloho)
+
+  Future<RecommendationOptions> getRecommendationOptions() async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.recommendationOptions),
+      headers: _headers(),
+    );
+    _ensureSuccess(response);
+
+    return RecommendationOptions.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
+  }
+
+  Future<List<RecommendationRequest>> getRecommendations({
+    required String token,
+    String? spaceType,
+  }) async {
+    final response = await _client.get(
+      ApiConfig.uri(
+        ApiConfig.recommendations,
+        spaceType == null || spaceType.isEmpty
+            ? null
+            : {'space_type': spaceType},
+      ),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    return (_decode(response) as List<dynamic>)
+        .map(
+          (item) =>
+              RecommendationRequest.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<RecommendationRequest> createRecommendation({
+    required String token,
+    required String locationName,
+    required String spaceType,
+    required String wateringFrequency,
+    required String experienceLevel,
+  }) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.recommendations),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode({
+        'location_name': locationName.trim(),
+        'space_type': spaceType,
+        'watering_frequency': wateringFrequency,
+        'experience_level': experienceLevel,
+      }),
+    );
+    _ensureSuccess(response);
+
+    return RecommendationRequest.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
+  }
+
+  Future<RecommendationRequest> getRecommendationDetail(
+    String id, {
+    required String token,
+  }) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.recommendationDetail(id)),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    return RecommendationRequest.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
+  }
+
+  Future<RecommendationRequest> updateRecommendation(
+    String id, {
+    required String token,
+    String? locationName,
+    String? spaceType,
+    String? wateringFrequency,
+    String? experienceLevel,
+  }) async {
+    final payload = <String, dynamic>{
+      if (locationName != null) 'location_name': locationName.trim(),
+      'space_type': ?spaceType,
+      'watering_frequency': ?wateringFrequency,
+      'experience_level': ?experienceLevel,
+    };
+    final response = await _client.patch(
+      ApiConfig.uri(ApiConfig.recommendationDetail(id)),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode(payload),
+    );
+    _ensureSuccess(response);
+
+    return RecommendationRequest.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> deleteRecommendation(
+    String id, {
+    required String token,
+  }) async {
+    final response = await _client.delete(
+      ApiConfig.uri(ApiConfig.recommendationDetail(id)),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+  }
+
+  Future<RecommendationPlantsResponse> getRecommendationPlants(
+    String id, {
+    required String token,
+    String? sunlight,
+    String? difficulty,
+  }) async {
+    final params = <String, dynamic>{
+      if (sunlight != null && sunlight.isNotEmpty) 'sunlight': sunlight,
+      if (difficulty != null && difficulty.isNotEmpty) 'difficulty': difficulty,
+    };
+    final response = await _client.get(
+      ApiConfig.uri(
+        ApiConfig.recommendationPlants(id),
+        params.isEmpty ? null : params,
+      ),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    return RecommendationPlantsResponse.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
   }
 
   Map<String, String> _headers({String? token, bool json = false}) {
