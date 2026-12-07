@@ -17,18 +17,44 @@ class ApiException implements Exception {
   String get readableMessage {
     try {
       final body = jsonDecode(message);
-      if (body is Map) {
-        for (final key in ['message', 'detail']) {
-          if (body[key] is String) return body[key] as String;
-        }
-        for (final value in body.values) {
-          if (value is List && value.isNotEmpty) return value.first.toString();
-        }
+      final extracted = _extractErrorMessage(body);
+      if (extracted != null && extracted.isNotEmpty) {
+        return extracted;
       }
     } on FormatException {
       // Not JSON, fall through.
     }
     return 'Something went wrong. Please try again.';
+  }
+
+  static String? _extractErrorMessage(dynamic body) {
+    if (body is String && body.trim().isNotEmpty) {
+      return body.trim();
+    }
+    if (body is List && body.isNotEmpty) {
+      return _extractErrorMessage(body.first);
+    }
+    if (body is Map) {
+      for (final key in ['message', 'detail']) {
+        if (body[key] is String && (body[key] as String).trim().isNotEmpty) {
+          return (body[key] as String).trim();
+        }
+      }
+      if (body['errors'] != null) {
+        final nested = _extractErrorMessage(body['errors']);
+        if (nested != null && nested.isNotEmpty) {
+          return nested;
+        }
+      }
+      for (final entry in body.entries) {
+        if (entry.key == 'status') continue;
+        final nested = _extractErrorMessage(entry.value);
+        if (nested != null && nested.isNotEmpty) {
+          return nested;
+        }
+      }
+    }
+    return null;
   }
 
   @override
