@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:growmatch_mobile/main.dart';
+import 'package:growmatch_mobile/widgets/app_shell.dart';
 
 void main() {
   testWidgets('Bottom navigation switches across all 5 main module tabs', (
@@ -9,13 +10,13 @@ void main() {
   ) async {
     await tester.pumpWidget(const GrowMatchApp());
 
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(GrowMatchBottomNav), findsOneWidget);
 
     await tester.tap(find.text('Catalog'));
     await tester.pumpAndSettle();
     expect(find.text('Plant Catalog'), findsWidgets);
 
-    await tester.tap(find.text('Recommend'));
+    await tester.tap(find.text('Match'));
     await tester.pumpAndSettle();
     expect(find.text('Plant Recommendation'), findsWidgets);
 
