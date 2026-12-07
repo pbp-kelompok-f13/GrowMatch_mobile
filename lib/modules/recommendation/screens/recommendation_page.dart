@@ -4,6 +4,7 @@ import '../../../config/theme.dart';
 import '../../../widgets/auth_guard.dart';
 import '../models/recommendation_models.dart';
 import '../widgets/recommendation_eyebrow.dart';
+import 'recommendation_result_page.dart';
 import 'recommendation_wizard_page.dart';
 
 /// Halaman utama tab Match (`01 - Match Landing`).
@@ -29,9 +30,13 @@ class RecommendationPage extends StatelessWidget {
       MaterialPageRoute(builder: (_) => const RecommendationWizardPage()),
     );
     if (created != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Recommendation created for ${created.displayCity}.'),
+      await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RecommendationResultPage(
+            recommendationId: created.id,
+            initialRecommendation: created,
+          ),
         ),
       );
     }
