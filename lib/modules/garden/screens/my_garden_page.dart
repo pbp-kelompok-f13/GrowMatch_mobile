@@ -1,10 +1,413 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-class MyGardenPage extends StatelessWidget {
-  const MyGardenPage({super.key});
+import '../../../config/theme.dart';
+import '../../../services/api_client.dart';
+import '../../../services/auth_state.dart';
+import '../../../widgets/auth_guard.dart';
+import '../models/garden_models.dart';
+import '../widgets/care_activity_card.dart';
+import '../widgets/garden_empty_state.dart';
+import '../widgets/garden_hero_header.dart';
+import '../widgets/garden_plant_card.dart';
+import 'care_log_form_page.dart';
+import 'edit_plant_page.dart';
+
+/// Halaman utama tab Garden (`01` My Plants, `02` Care Log, `07`–`08` Empty States).
+class MyGardenPage extends StatefulWidget {
+  const MyGardenPage({
+    this.onExploreCatalog,
+    this.initialTabIndex = 0,
+    super.key,
+  });
+
+  final VoidCallback? onExploreCatalog;
+  final int initialTabIndex;
+
+  @override
+  State<MyGardenPage> createState() => _MyGardenPageState();
+}
+
+class _MyGardenPageState extends State<MyGardenPage> {
+  late int _activeTab;
+  List<GardenPlant> _plants = const [];
+  List<CareActivity> _activities = const [];
+
+  bool _isLoading = false;
+  String? _error;
+  String? _loadedToken;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeTab = widget.initialTabIndex;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = context.watch<AuthState>().token;
+    if (token != _loadedToken) {
+      _loadedToken = token;
+      if (token == null) {
+        _plants = const [];
+        _activities = const [];
+        _error = null;
+        _isLoading = false;
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _loadData();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadData() async {
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final api = context.read<ApiClient>();
+      final results = await Future.wait<dynamic>([
+        api.getGardenPlants(token: token),
+        api.getCareLogs(token: token),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _plants = results[0] as List<GardenPlant>;
+        _activities = results[1] as List<CareActivity>;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.readableMessage);
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Unable to load your garden. Pull down to try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleLogin() async {
+    final loggedIn = await ensureLoggedIn(context);
+    if (loggedIn && mounted) {
+      await _loadData();
+    }
+  }
+
+  void _openCatalog() {
+    if (widget.onExploreCatalog != null) {
+      widget.onExploreCatalog!();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Switch to Catalog tab to add a plant.')),
+    );
+  }
+
+  Future<void> _openEditPlant(GardenPlant plant) async {
+    final updated = await Navigator.push<GardenPlant>(
+      context,
+      MaterialPageRoute(builder: (_) => EditPlantPage(gardenPlant: plant)),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _plants = _plants.map((p) => p.id == updated.id ? updated : p).toList();
+    });
+  }
+
+  Future<void> _openCareLogForm({
+    CareActivity? existing,
+    int? initialGardenPlantId,
+  }) async {
+    final saved = await Navigator.push<CareActivity>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CareLogFormPage(
+          gardenPlants: _plants,
+          existingActivity: existing,
+          initialGardenPlantId: initialGardenPlantId,
+          onExploreCatalog: _openCatalog,
+        ),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    await _loadData();
+  }
+
+  Future<void> _confirmRemovePlant(GardenPlant plant) async {
+    final confirmed = await showGardenConfirmDialog(
+      context,
+      title: 'Remove from My Garden?',
+      message:
+          'Are you sure you want to remove ${plant.displayName} from My Garden? Its care logs will also be deleted.',
+      confirmLabel: 'Remove',
+    );
+    if (!confirmed || !mounted) return;
+
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    try {
+      await context.read<ApiClient>().removeGardenPlant(plant.id, token: token);
+      if (!mounted) return;
+      setState(() {
+        _plants = _plants.where((p) => p.id != plant.id).toList();
+        _activities = _activities
+            .where((a) => a.gardenPlantId != plant.id)
+            .toList();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${plant.displayName} removed from My Garden.')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.readableMessage)),
+      );
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to remove plant.')),
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteActivity(CareActivity activity) async {
+    final confirmed = await showGardenConfirmDialog(
+      context,
+      title: 'Delete care log?',
+      message:
+          'Remove this ${activity.displayType.toLowerCase()} entry from your care journal?',
+      confirmLabel: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    try {
+      await context.read<ApiClient>().deleteCareLog(activity.id, token: token);
+      if (!mounted) return;
+      setState(() {
+        _activities = _activities.where((a) => a.id != activity.id).toList();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Care log deleted.')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.readableMessage)),
+      );
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to delete care log.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text('My Garden'));
+    final isLoggedIn = context.watch<AuthState>().isLoggedIn;
+
+    return RefreshIndicator(
+      onRefresh: isLoggedIn ? _loadData : () async {},
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GardenHeroHeader(
+              activeTabIndex: _activeTab,
+              onSelectTab: (index) => setState(() => _activeTab = index),
+              onAddPlant: isLoggedIn ? _openCatalog : _handleLogin,
+            ),
+            const SizedBox(height: 20),
+            if (!isLoggedIn)
+              GardenEmptyState(
+                icon: Icons.lock_outline_rounded,
+                title: 'Log in to manage your garden',
+                description:
+                    'Sign in to save plants from the catalog, add personal notes, and track watering or fertilizing logs.',
+                ctaLabel: 'Log in →',
+                onCtaPressed: _handleLogin,
+              )
+            else if (_isLoading && _plants.isEmpty && _activities.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_error != null)
+              _ErrorCard(message: _error!, onRetry: _loadData)
+            else if (_activeTab == 0)
+              _buildPlantsTab()
+            else
+              _buildCareLogTab(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlantsTab() {
+    if (_plants.isEmpty) {
+      return GardenEmptyState(
+        icon: Icons.spa_outlined,
+        title: 'Your garden is still empty',
+        description:
+            'Add plants from the GrowMatch catalog to start managing your personal collection and care routine.',
+        ctaLabel: 'Explore Plant Catalog →',
+        onCtaPressed: _openCatalog,
+      );
+    }
+
+    return Column(
+      children: _plants
+          .map(
+            (plant) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: GardenPlantCard(
+                gardenPlant: plant,
+                onEdit: () => _openEditPlant(plant),
+                onLogCare: () =>
+                    _openCareLogForm(initialGardenPlantId: plant.id),
+                onRemove: () => _confirmRemovePlant(plant),
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Widget _buildCareLogTab() {
+    final plantNameById = {
+      for (final p in _plants) p.id: p.displayName,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Plant Care Journal',
+                  style: TextStyle(
+                    fontFamily: GrowMatchTheme.bodyFont,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: GrowMatchColors.primary50,
+                  ),
+                ),
+                Text(
+                  'Care Log',
+                  style: TextStyle(
+                    fontFamily: GrowMatchTheme.headingFont,
+                    fontSize: 24,
+                    color: GrowMatchColors.primaryBase,
+                  ),
+                ),
+              ],
+            ),
+            FilledButton.icon(
+              onPressed: () => _openCareLogForm(),
+              style: FilledButton.styleFrom(
+                backgroundColor: GrowMatchColors.accentBase,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: GrowMatchTheme.bodyFont,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('Log Care'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (_activities.isEmpty)
+          GardenEmptyState(
+            icon: Icons.menu_book_outlined,
+            title: 'No care logs yet',
+            description:
+                'Start logging watering, fertilizing, pruning, and other care activities for plants in your garden.',
+            ctaLabel: 'Create First Log →',
+            onCtaPressed: () => _openCareLogForm(),
+            noticeText: _plants.isEmpty
+                ? 'No plants in My Garden yet? Add a plant from the Plant Catalog first before logging care activities.'
+                : null,
+          )
+        else
+          ..._activities.map(
+            (activity) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CareActivityCard(
+                activity: activity,
+                fallbackPlantName: plantNameById[activity.gardenPlantId],
+                onEdit: () => _openCareLogForm(existing: activity),
+                onDelete: () => _confirmDeleteActivity(activity),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: GrowMatchColors.primary20),
+      ),
+      child: Column(
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: GrowMatchTheme.bodyFont,
+              fontSize: 14,
+              color: GrowMatchColors.accent80,
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: onRetry,
+            child: const Text('Try again'),
+          ),
+        ],
+      ),
+    );
   }
 }
