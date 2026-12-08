@@ -9,6 +9,7 @@ import '../models/plant.dart';
 import '../widgets/catalog_style.dart';
 import '../widgets/catalog_widgets.dart';
 import '../widgets/plant_card.dart';
+import 'plant_detail_page.dart';
 
 /// The Plant Catalog tab: search, filters and the list of plants.
 class CatalogPage extends StatefulWidget {
@@ -96,25 +97,16 @@ class _CatalogPageState extends State<CatalogPage> {
         _failed = false;
       });
     } catch (e, stackTrace) {
-    debugPrint('CATALOG ERROR: $e');
-    debugPrintStack(stackTrace: stackTrace);
+      debugPrint('CATALOG ERROR: $e');
+      debugPrintStack(stackTrace: stackTrace);
 
-    if (!mounted || requestId != _requestId) return;
+      if (!mounted || requestId != _requestId) return;
 
-    setState(() {
-      _loading = false;
-      _failed = !quiet || _plants.isEmpty;
-    });
-  }
-    
-    // on Object {
-    //   if (!mounted || requestId != _requestId) return;
-
-    //   setState(() {
-    //     _loading = false;
-    //     _failed = !quiet || _plants.isEmpty;
-    //   });
-    // }
+      setState(() {
+        _loading = false;
+        _failed = !quiet || _plants.isEmpty;
+      });
+    }
   }
 
   void _onSearchChanged(String _) {
@@ -133,6 +125,16 @@ class _CatalogPageState extends State<CatalogPage> {
     });
 
     _load();
+  }
+
+  /// Opens the selected plant detail page.
+  void _openDetail(Plant plant) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlantDetailPage(plant: plant),
+      ),
+    );
   }
 
   @override
@@ -434,9 +436,7 @@ class _CatalogPageState extends State<CatalogPage> {
             PlantCard(
               plant: _plants[i],
               index: i,
-              onTap: () {
-                // Plant detail navigation will be implemented later.
-              },
+              onTap: () => _openDetail(_plants[i]),
             ),
         ],
       );
