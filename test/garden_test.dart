@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:growmatch_mobile/config/theme.dart';
+import 'package:growmatch_mobile/modules/garden/models/garden_care_status.dart';
 import 'package:growmatch_mobile/modules/garden/models/garden_models.dart';
 import 'package:growmatch_mobile/modules/garden/screens/care_log_form_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/care_log_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/edit_plant_page.dart';
+import 'package:growmatch_mobile/modules/garden/screens/garden_plant_detail_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/my_garden_page.dart';
+import 'package:growmatch_mobile/modules/garden/widgets/care_log_filters.dart';
 import 'package:growmatch_mobile/services/api_client.dart';
 import 'package:growmatch_mobile/services/auth_state.dart';
 import 'package:http/http.dart' as http;
@@ -370,6 +373,105 @@ void main() {
 
       expect(find.text('FERTILIZING'), findsOneWidget);
       expect(find.text('Terrace Alocasia'), findsOneWidget);
+    });
+
+    test('GardenPlantCareStatus and date grouping compute accurate labels', () {
+      final now = DateTime(2026, 12, 8, 12, 0);
+      final todayWater = CareActivity.fromJson({
+        ..._sampleCareActivityJson(activityType: 'watering'),
+        'activity_date': DateTime(2026, 12, 8, 8, 0).toUtc().toIso8601String(),
+      });
+      final oldWater = CareActivity.fromJson({
+        ..._sampleCareActivityJson(id: 11, activityType: 'watering'),
+        'activity_date': DateTime(2026, 12, 2, 8, 0).toUtc().toIso8601String(),
+      });
+
+      final statusToday = GardenPlantCareStatus.fromActivities(
+        gardenPlantId: 1,
+        activities: [todayWater],
+        now: now,
+      );
+      expect(statusToday.needsWatering, isFalse);
+      expect(statusToday.statusLabel, 'Watered today');
+
+      final statusDue = GardenPlantCareStatus.fromActivities(
+        gardenPlantId: 1,
+        activities: [oldWater],
+        now: now,
+      );
+      expect(statusDue.needsWatering, isTrue);
+      expect(statusDue.statusLabel, 'Needs watering · 6d ago');
+
+      final groups = groupCareActivitiesByDate(
+        [todayWater, oldWater],
+        now: now,
+      );
+      expect(groups.map((g) => g.label), ['Today', 'This Week']);
+    });
+
+    testWidgets('MyGardenPage quick water logs watering and updates badge', (
+      tester,
+    ) async {
+      var quickWaterPosted = false;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/api/care-logs/')) {
+            quickWaterPosted = true;
+            return http.Response(
+              jsonEncode({
+                ..._sampleCareActivityJson(id: 99, activityType: 'watering'),
+                'activity_date': DateTime.now().toUtc().toIso8601String(),
+              }),
+              201,
+            );
+          }
+          if (request.url.path.endsWith('/api/my-garden/')) {
+            return http.Response(jsonEncode([_sampleGardenPlantJson()]), 200);
+          }
+          return http.Response('[]', 200);
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: const Scaffold(body: MyGardenPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Not watered yet'), findsOneWidget);
+      expect(find.text('NEED WATER'), findsOneWidget);
+
+      await tester.tap(find.text('Water'));
+      await tester.pumpAndSettle();
+
+      expect(quickWaterPosted, isTrue);
+      expect(find.text('Watered today'), findsOneWidget);
+    });
+
+    testWidgets('GardenPlantDetailPage shows per-plant care timeline', (
+      tester,
+    ) async {
+      final api = ApiClient(
+        client: MockClient((request) async {
+          return http.Response(jsonEncode([_sampleCareActivityJson()]), 200);
+        }),
+      );
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: GardenPlantDetailPage(gardenPlant: plant),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Care Timeline'), findsOneWidget);
+      expect(find.text('Quick Water'), findsOneWidget);
+      expect(find.text('FERTILIZING'), findsOneWidget);
     });
   });
 }

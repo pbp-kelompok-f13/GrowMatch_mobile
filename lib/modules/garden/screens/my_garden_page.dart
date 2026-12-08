@@ -14,6 +14,7 @@ import '../widgets/garden_plant_card.dart';
 import '../widgets/garden_summary_strip.dart';
 import 'care_log_form_page.dart';
 import 'edit_plant_page.dart';
+import 'garden_plant_detail_page.dart';
 
 /// Halaman utama tab Garden (`01` My Plants, `02` Care Log, `07`–`08` Empty States).
 class MyGardenPage extends StatefulWidget {
@@ -129,6 +130,21 @@ class _MyGardenPageState extends State<MyGardenPage> {
     setState(() {
       _plants = _plants.map((p) => p.id == updated.id ? updated : p).toList();
     });
+  }
+
+  Future<void> _openPlantDetail(GardenPlant plant) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GardenPlantDetailPage(
+          gardenPlant: plant,
+          initialActivities: _activities,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      await _loadData();
+    }
   }
 
   Future<void> _openCareLogForm({
@@ -373,6 +389,7 @@ class _MyGardenPageState extends State<MyGardenPage> {
                   gardenPlantId: plant.id,
                   activities: _activities,
                 ),
+                onTap: () => _openPlantDetail(plant),
                 onQuickWater: () => _quickWater(plant),
                 isWatering: _wateringPlantIds.contains(plant.id),
                 onEdit: () => _openEditPlant(plant),

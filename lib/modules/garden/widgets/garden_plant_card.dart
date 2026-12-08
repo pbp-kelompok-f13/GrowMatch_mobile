@@ -12,6 +12,7 @@ class GardenPlantCard extends StatelessWidget {
     required this.onLogCare,
     required this.onRemove,
     this.careStatus,
+    this.onTap,
     this.onQuickWater,
     this.isWatering = false,
     super.key,
@@ -19,6 +20,7 @@ class GardenPlantCard extends StatelessWidget {
 
   final GardenPlant gardenPlant;
   final GardenPlantCareStatus? careStatus;
+  final VoidCallback? onTap;
   final VoidCallback onEdit;
   final VoidCallback onLogCare;
   final VoidCallback onRemove;
@@ -33,14 +35,19 @@ class GardenPlantCard extends StatelessWidget {
       if (gardenPlant.scientificName.isNotEmpty) gardenPlant.scientificName,
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: GrowMatchColors.primary20),
-      ),
-      child: Column(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: GrowMatchColors.primary20),
+          ),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -165,6 +172,8 @@ class GardenPlantCard extends StatelessWidget {
           ),
         ],
       ),
+    ),
+    ),
     );
   }
 
