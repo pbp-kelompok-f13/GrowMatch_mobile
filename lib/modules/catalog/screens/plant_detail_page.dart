@@ -9,6 +9,8 @@ import '../../reviews/widgets/plant_reviews_section.dart';
 import '../models/plant.dart';
 import '../widgets/catalog_style.dart';
 import '../widgets/catalog_widgets.dart';
+import 'plant_delete_page.dart';
+import 'plant_form_page.dart';
 
 /// One plant: profile, care guide and community reviews.
 class PlantDetailPage extends StatefulWidget {
@@ -88,8 +90,33 @@ class _PlantDetailPageState extends State<PlantDetailPage> {
     }
   }
 
+  Future<void> _edit() async {
+    final updated = await Navigator.push<Plant>(
+      context,
+      MaterialPageRoute(builder: (_) => PlantFormPage(plant: _plant)),
+    );
+    if (!mounted || updated == null) return;
+    setState(() => _plant = updated);
+  }
+
+  Future<void> _delete() async {
+    final deleted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => PlantDeletePage(plant: _plant)),
+    );
+    if (!mounted || deleted != true) return;
+    final name = _plant.name;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$name was removed from the catalog.')));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isStaff = context.watch<AuthState>().isStaff;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Plant Detail'),
@@ -100,7 +127,7 @@ class _PlantDetailPageState extends State<PlantDetailPage> {
         child: ListView(
           padding: const EdgeInsets.only(top: 16),
           children: [
-            _buildProfile(),
+            _buildProfile(isStaff),
             if (_hasCareDetails) _buildCareGuide(),
             const SizedBox(height: 24),
             PlantReviewsSection(plantId: _plant.id),
@@ -110,7 +137,7 @@ class _PlantDetailPageState extends State<PlantDetailPage> {
     );
   }
 
-  Widget _buildProfile() {
+  Widget _buildProfile(bool isStaff) {
     final plant = _plant;
 
     return Column(
@@ -168,6 +195,30 @@ class _PlantDetailPageState extends State<PlantDetailPage> {
                 busy: _addingToGarden,
                 onPressed: _addToGarden,
               ),
+              if (isStaff) ...[
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: _edit,
+                      child: Text(
+                        'Edit plant',
+                        style: CatalogText.body(14).copyWith(decoration: TextDecoration.underline),
+                      ),
+                    ),
+                    Text('·', style: CatalogText.body(14)),
+                    TextButton(
+                      onPressed: _delete,
+                      child: Text(
+                        'Delete',
+                        style: CatalogText.body(14, color: GrowMatchColors.accentBase)
+                            .copyWith(decoration: TextDecoration.underline),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -221,11 +272,6 @@ class _PlantDetailPageState extends State<PlantDetailPage> {
                   ],
                 ),
               ),
-            ),
-            const Positioned(
-              top: 16,
-              right: 24,
-              child: IndexBadge(0),
             ),
           ],
         ),
