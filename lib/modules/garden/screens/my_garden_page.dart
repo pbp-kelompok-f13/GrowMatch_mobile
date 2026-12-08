@@ -11,6 +11,7 @@ import '../widgets/care_activity_card.dart';
 import '../widgets/garden_empty_state.dart';
 import '../widgets/garden_hero_header.dart';
 import '../widgets/garden_plant_card.dart';
+import '../widgets/garden_summary_strip.dart';
 import 'care_log_form_page.dart';
 import 'edit_plant_page.dart';
 
@@ -297,6 +298,21 @@ class _MyGardenPageState extends State<MyGardenPage> {
               onSelectTab: (index) => setState(() => _activeTab = index),
               onAddPlant: isLoggedIn ? _openCatalog : _handleLogin,
             ),
+            if (isLoggedIn && !_isLoading && _error == null) ...[
+              const SizedBox(height: 14),
+              GardenSummaryStrip(
+                plantCount: _plants.length,
+                needsWaterCount: _plants
+                    .where(
+                      (p) => GardenPlantCareStatus.fromActivities(
+                        gardenPlantId: p.id,
+                        activities: _activities,
+                      ).needsWatering,
+                    )
+                    .length,
+                recentLogsCount: _countRecentLogs(),
+              ),
+            ],
             const SizedBox(height: 20),
             if (!isLoggedIn)
               GardenEmptyState(
@@ -322,6 +338,13 @@ class _MyGardenPageState extends State<MyGardenPage> {
         ),
       ),
     );
+  }
+
+  int _countRecentLogs() {
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    return _activities
+        .where((a) => a.activityDate.toLocal().isAfter(cutoff))
+        .length;
   }
 
   Widget _buildPlantsTab() {
