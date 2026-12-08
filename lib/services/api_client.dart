@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../modules/catalog/models/plant.dart';
 import '../modules/catalog/models/plant_draft.dart';
+import '../modules/garden/models/garden_models.dart';
 import '../modules/recommendation/models/recommendation_models.dart';
 import '../modules/reviews/models/review.dart';
 
@@ -425,6 +426,141 @@ class ApiClient {
     return RecommendationPlantsResponse.fromJson(
       _decode(response) as Map<String, dynamic>,
     );
+  }
+
+  // My Garden & Care Log (PIC: Kaysan Salman Ali Kusumah)
+
+  Future<List<GardenPlant>> getGardenPlants({required String token}) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.myGarden),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    return (_decode(response) as List<dynamic>)
+        .map((item) => GardenPlant.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<GardenPlant> addGardenPlant({
+    required String token,
+    required String plantId,
+    String nickname = '',
+    String notes = '',
+  }) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.myGarden),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode({
+        'plant_id': plantId,
+        'nickname': nickname.trim(),
+        'notes': notes.trim(),
+      }),
+    );
+    _ensureSuccess(response);
+
+    return GardenPlant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  Future<GardenPlant> updateGardenPlant(
+    int id, {
+    required String token,
+    String? nickname,
+    String? notes,
+  }) async {
+    final payload = <String, dynamic>{
+      if (nickname != null) 'nickname': nickname.trim(),
+      if (notes != null) 'notes': notes.trim(),
+    };
+    final response = await _client.patch(
+      ApiConfig.uri(ApiConfig.myGardenDetail(id)),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode(payload),
+    );
+    _ensureSuccess(response);
+
+    return GardenPlant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  Future<void> removeGardenPlant(int id, {required String token}) async {
+    final response = await _client.delete(
+      ApiConfig.uri(ApiConfig.myGardenDetail(id)),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+  }
+
+  Future<List<CareActivity>> getCareLogs({
+    required String token,
+    int? gardenPlantId,
+  }) async {
+    final response = await _client.get(
+      ApiConfig.uri(
+        ApiConfig.careLogs,
+        gardenPlantId == null ? null : {'garden_plant': gardenPlantId},
+      ),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    return (_decode(response) as List<dynamic>)
+        .map((item) => CareActivity.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<CareActivity> createCareLog({
+    required String token,
+    required int gardenPlantId,
+    required String activityType,
+    required DateTime activityDate,
+    String notes = '',
+  }) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.careLogs),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode({
+        'garden_plant': gardenPlantId,
+        'activity_type': activityType,
+        'activity_date': activityDate.toUtc().toIso8601String(),
+        'notes': notes.trim(),
+      }),
+    );
+    _ensureSuccess(response);
+
+    return CareActivity.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  Future<CareActivity> updateCareLog(
+    int id, {
+    required String token,
+    int? gardenPlantId,
+    String? activityType,
+    DateTime? activityDate,
+    String? notes,
+  }) async {
+    final payload = <String, dynamic>{
+      'garden_plant': ?gardenPlantId,
+      'activity_type': ?activityType,
+      if (activityDate != null)
+        'activity_date': activityDate.toUtc().toIso8601String(),
+      if (notes != null) 'notes': notes.trim(),
+    };
+    final response = await _client.patch(
+      ApiConfig.uri(ApiConfig.careLogDetail(id)),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode(payload),
+    );
+    _ensureSuccess(response);
+
+    return CareActivity.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteCareLog(int id, {required String token}) async {
+    final response = await _client.delete(
+      ApiConfig.uri(ApiConfig.careLogDetail(id)),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
   }
 
   Map<String, String> _headers({String? token, bool json = false}) {
