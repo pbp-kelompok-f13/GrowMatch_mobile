@@ -1,0 +1,375 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:growmatch_mobile/config/theme.dart';
+import 'package:growmatch_mobile/modules/garden/models/garden_models.dart';
+import 'package:growmatch_mobile/modules/garden/screens/care_log_form_page.dart';
+import 'package:growmatch_mobile/modules/garden/screens/care_log_page.dart';
+import 'package:growmatch_mobile/modules/garden/screens/edit_plant_page.dart';
+import 'package:growmatch_mobile/modules/garden/screens/my_garden_page.dart';
+import 'package:growmatch_mobile/services/api_client.dart';
+import 'package:growmatch_mobile/services/auth_state.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+Map<String, dynamic> _sampleGardenPlantJson({
+  int id = 1,
+  String nickname = 'Terrace Alocasia',
+  String notes = 'Placed near east window.',
+}) {
+  return {
+    'id': id,
+    'plant': {
+      'id': 'plant-uuid-1',
+      'name': "Amazonian elephant's ear",
+      'scientific_name': "Alocasia amazonica 'Polly'",
+      'image_url': '',
+    },
+    'nickname': nickname,
+    'notes': notes,
+    'date_added': '2026-12-04T08:00:00Z',
+  };
+}
+
+Map<String, dynamic> _sampleCareActivityJson({
+  int id = 10,
+  int gardenPlantId = 1,
+  String activityType = 'fertilizing',
+  String notes = 'Added half-strength organic fertilizer.',
+}) {
+  return {
+    'id': id,
+    'garden_plant': {
+      'id': gardenPlantId,
+      'nickname': 'Terrace Alocasia',
+      'plant': {'name': "Amazonian elephant's ear"},
+    },
+    'activity_type': activityType,
+    'activity_type_display': 'Pemupukan',
+    'activity_date': '2026-12-06T08:15:00Z',
+    'notes': notes,
+    'created_at': '2026-12-06T08:15:00Z',
+  };
+}
+
+Widget _wrap({
+  required Widget child,
+  required ApiClient apiClient,
+  String? token = 'garden-token',
+}) {
+  return MultiProvider(
+    providers: [
+      Provider<ApiClient>.value(value: apiClient),
+      ChangeNotifierProvider<AuthState>(
+        create: (_) => AuthState(
+          apiClient,
+          initialToken: token,
+          initialUsername: token == null ? null : 'kevin',
+        ),
+      ),
+    ],
+    child: MaterialApp(
+      theme: GrowMatchTheme.light,
+      home: child,
+    ),
+  );
+}
+
+void main() {
+  group('Garden models', () {
+    test('parses nested DRF GardenPlant JSON and nickname helpers', () {
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+
+      expect(plant.id, 1);
+      expect(plant.plantId, 'plant-uuid-1');
+      expect(plant.plantName, "Amazonian elephant's ear");
+      expect(plant.scientificName, "Alocasia amazonica 'Polly'");
+      expect(plant.displayName, 'Terrace Alocasia');
+      expect(plant.hasNickname, isTrue);
+
+      final withoutNickname = GardenPlant.fromJson(
+        _sampleGardenPlantJson(nickname: ''),
+      );
+      expect(withoutNickname.displayName, "Amazonian elephant's ear");
+      expect(withoutNickname.hasNickname, isFalse);
+    });
+
+    test('parses CareActivity JSON and maps 6 CareActivityType values', () {
+      final activity = CareActivity.fromJson(_sampleCareActivityJson());
+
+      expect(activity.id, 10);
+      expect(activity.gardenPlantId, 1);
+      expect(activity.gardenPlantName, 'Terrace Alocasia');
+      expect(activity.typeEnum, CareActivityType.fertilizing);
+      expect(activity.displayType, 'Fertilizing');
+      expect(CareActivityType.fromValue('pest_control'), CareActivityType.pestControl);
+      expect(CareActivityType.fromValue('unknown'), CareActivityType.other);
+    });
+  });
+
+  group('ApiClient My Garden & Care Log endpoints', () {
+    test('performs CRUD calls with Token header', () async {
+      final requests = <http.Request>[];
+      final mockClient = MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/api/my-garden/')) {
+          if (request.method == 'GET') {
+            return http.Response(jsonEncode([_sampleGardenPlantJson()]), 200);
+          }
+          if (request.method == 'POST') {
+            return http.Response(jsonEncode(_sampleGardenPlantJson()), 201);
+          }
+        }
+        if (request.url.path.endsWith('/api/my-garden/1/')) {
+          if (request.method == 'PATCH') {
+            return http.Response(
+              jsonEncode(_sampleGardenPlantJson(nickname: 'Balcony Polly')),
+              200,
+            );
+          }
+          if (request.method == 'DELETE') {
+            return http.Response('', 204);
+          }
+        }
+        if (request.url.path.endsWith('/api/care-logs/')) {
+          if (request.method == 'GET') {
+            return http.Response(jsonEncode([_sampleCareActivityJson()]), 200);
+          }
+          if (request.method == 'POST') {
+            return http.Response(jsonEncode(_sampleCareActivityJson()), 201);
+          }
+        }
+        if (request.url.path.endsWith('/api/care-logs/10/')) {
+          if (request.method == 'PATCH') {
+            return http.Response(
+              jsonEncode(_sampleCareActivityJson(activityType: 'watering')),
+              200,
+            );
+          }
+          if (request.method == 'DELETE') {
+            return http.Response('', 204);
+          }
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final api = ApiClient(client: mockClient);
+
+      final plants = await api.getGardenPlants(token: 'tok-1');
+      expect(plants, hasLength(1));
+
+      final added = await api.addGardenPlant(
+        token: 'tok-1',
+        plantId: 'plant-uuid-1',
+        nickname: 'Terrace Alocasia',
+      );
+      expect(added.id, 1);
+
+      final edited = await api.updateGardenPlant(
+        1,
+        token: 'tok-1',
+        nickname: 'Balcony Polly',
+      );
+      expect(edited.displayName, 'Balcony Polly');
+
+      await api.removeGardenPlant(1, token: 'tok-1');
+
+      final logs = await api.getCareLogs(token: 'tok-1', gardenPlantId: 1);
+      expect(logs, hasLength(1));
+
+      final createdLog = await api.createCareLog(
+        token: 'tok-1',
+        gardenPlantId: 1,
+        activityType: 'fertilizing',
+        activityDate: DateTime.utc(2026, 12, 6, 8, 15),
+        notes: 'Organic fertilizer',
+      );
+      expect(createdLog.id, 10);
+
+      final updatedLog = await api.updateCareLog(
+        10,
+        token: 'tok-1',
+        activityType: 'watering',
+      );
+      expect(updatedLog.typeEnum, CareActivityType.watering);
+
+      await api.deleteCareLog(10, token: 'tok-1');
+
+      expect(requests.first.headers['Authorization'], 'Token tok-1');
+      expect(requests[4].url.queryParameters['garden_plant'], '1');
+    });
+  });
+
+  group('My Garden & Care Log widget tests', () {
+    testWidgets('MyGardenPage shows plants, switches to Care Log, and removes plant', (
+      tester,
+    ) async {
+      var removed = false;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'DELETE' &&
+              request.url.path.endsWith('/api/my-garden/1/')) {
+            removed = true;
+            return http.Response('', 204);
+          }
+          if (request.url.path.endsWith('/api/my-garden/')) {
+            return http.Response(jsonEncode([_sampleGardenPlantJson()]), 200);
+          }
+          if (request.url.path.endsWith('/api/care-logs/')) {
+            return http.Response(jsonEncode([_sampleCareActivityJson()]), 200);
+          }
+          return http.Response('[]', 200);
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: const Scaffold(body: MyGardenPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Terrace Alocasia'), findsOneWidget);
+      expect(find.text('Placed near east window.'), findsOneWidget);
+
+      // Switch to Care Log tab
+      await tester.tap(find.text('Care Log'));
+      await tester.pumpAndSettle();
+      expect(find.text('FERTILIZING'), findsOneWidget);
+      expect(
+        find.text('Added half-strength organic fertilizer.'),
+        findsOneWidget,
+      );
+
+      // Switch back to My Plants and remove plant with confirmation dialog
+      await tester.tap(find.text('My Plants'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove from My Garden?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+
+      expect(removed, isTrue);
+      expect(find.text('Your garden is still empty'), findsOneWidget);
+    });
+
+    testWidgets('EditPlantPage pre-fills nickname/notes and sends PATCH', (
+      tester,
+    ) async {
+      String? patchedNickname;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'PATCH') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            patchedNickname = body['nickname'] as String?;
+            return http.Response(
+              jsonEncode(
+                _sampleGardenPlantJson(nickname: patchedNickname ?? ''),
+              ),
+              200,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: EditPlantPage(gardenPlant: plant),
+        ),
+      );
+
+      expect(find.text('Terrace Alocasia'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Bedroom Polly');
+      await tester.tap(find.text('Save Changes →'));
+      await tester.pumpAndSettle();
+
+      expect(patchedNickname, 'Bedroom Polly');
+    });
+
+    testWidgets('CareLogFormPage shows empty-garden guard when no plants exist', (
+      tester,
+    ) async {
+      final api = ApiClient(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: const CareLogFormPage(gardenPlants: []),
+        ),
+      );
+
+      expect(find.text('No plants in My Garden yet'), findsOneWidget);
+      expect(find.text('Explore Plant Catalog →'), findsOneWidget);
+    });
+
+    testWidgets('CareLogFormPage submits new care log when plant exists', (
+      tester,
+    ) async {
+      String? postedType;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            postedType = body['activity_type'] as String?;
+            return http.Response(
+              jsonEncode(
+                _sampleCareActivityJson(activityType: postedType ?? 'pruning'),
+              ),
+              201,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: CareLogFormPage(gardenPlants: [plant]),
+        ),
+      );
+
+      await tester.tap(find.text('Pruning'));
+      await tester.pump();
+      await tester.tap(find.text('Save Log →'));
+      await tester.pumpAndSettle();
+
+      expect(postedType, 'pruning');
+    });
+
+    testWidgets('CareLogPage renders standalone drawer Care Log screen', (
+      tester,
+    ) async {
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/api/my-garden/')) {
+            return http.Response(jsonEncode([_sampleGardenPlantJson()]), 200);
+          }
+          return http.Response(jsonEncode([_sampleCareActivityJson()]), 200);
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: const CareLogPage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('FERTILIZING'), findsOneWidget);
+      expect(find.text('Terrace Alocasia'), findsOneWidget);
+    });
+  });
+}
