@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../config/theme.dart';
+import '../models/garden_care_status.dart';
 import '../models/garden_models.dart';
 
 /// Kartu tanaman pribadi di tab My Plants (mendukung nickname, catatan, & 3 aksi).
@@ -10,10 +11,12 @@ class GardenPlantCard extends StatelessWidget {
     required this.onEdit,
     required this.onLogCare,
     required this.onRemove,
+    this.careStatus,
     super.key,
   });
 
   final GardenPlant gardenPlant;
+  final GardenPlantCareStatus? careStatus;
   final VoidCallback onEdit;
   final VoidCallback onLogCare;
   final VoidCallback onRemove;
@@ -109,6 +112,10 @@ class GardenPlantCard extends StatelessWidget {
                         ),
                       ),
                     ],
+                    if (careStatus != null) ...[
+                      const SizedBox(height: 8),
+                      _CareStatusPill(status: careStatus!),
+                    ],
                   ],
                 ),
               ),
@@ -164,6 +171,56 @@ class GardenPlantCard extends StatelessWidget {
     ];
     final d = local.day.toString().padLeft(2, '0');
     return '$d ${months[local.month - 1]} ${local.year}';
+  }
+}
+
+class _CareStatusPill extends StatelessWidget {
+  const _CareStatusPill({required this.status});
+
+  final GardenPlantCareStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final bgColor = status.needsWatering
+        ? GrowMatchColors.accent10
+        : GrowMatchColors.secondary10;
+    final fgColor = status.needsWatering
+        ? GrowMatchColors.accent80
+        : GrowMatchColors.primaryBase;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            status.needsWatering
+                ? Icons.water_drop_outlined
+                : Icons.check_circle_outline_rounded,
+            size: 13,
+            color: fgColor,
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              status.statusLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: GrowMatchTheme.bodyFont,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: fgColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -5,6 +5,7 @@ import '../../../config/theme.dart';
 import '../../../services/api_client.dart';
 import '../../../services/auth_state.dart';
 import '../../../widgets/auth_guard.dart';
+import '../models/garden_care_status.dart';
 import '../models/garden_models.dart';
 import '../widgets/care_activity_card.dart';
 import '../widgets/garden_empty_state.dart';
@@ -280,6 +281,10 @@ class _MyGardenPageState extends State<MyGardenPage> {
               padding: const EdgeInsets.only(bottom: 12),
               child: GardenPlantCard(
                 gardenPlant: plant,
+                careStatus: GardenPlantCareStatus.fromActivities(
+                  gardenPlantId: plant.id,
+                  activities: _activities,
+                ),
                 onEdit: () => _openEditPlant(plant),
                 onLogCare: () =>
                     _openCareLogForm(initialGardenPlantId: plant.id),
