@@ -35,6 +35,7 @@ class _MyGardenPageState extends State<MyGardenPage> {
   List<CareActivity> _activities = const [];
 
   bool _isLoading = false;
+  final Set<int> _wateringPlantIds = {};
   String? _error;
   String? _loadedToken;
 
@@ -143,6 +144,67 @@ class _MyGardenPageState extends State<MyGardenPage> {
     );
     if (saved == null || !mounted) return;
     await _loadData();
+  }
+
+  Future<void> _quickWater(GardenPlant plant) async {
+    if (_wateringPlantIds.contains(plant.id)) return;
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    setState(() => _wateringPlantIds.add(plant.id));
+    try {
+      final created = await context.read<ApiClient>().createCareLog(
+        token: token,
+        gardenPlantId: plant.id,
+        activityType: CareActivityType.watering.value,
+        activityDate: DateTime.now(),
+        notes: 'Quick watering logged.',
+      );
+      if (!mounted) return;
+      setState(() {
+        _activities = [created, ..._activities];
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Watered ${plant.displayName}!'),
+            action: SnackBarAction(
+              label: 'Undo',
+              textColor: GrowMatchColors.secondary30,
+              onPressed: () => _undoQuickWater(created),
+            ),
+          ),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.readableMessage)),
+      );
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to log watering.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _wateringPlantIds.remove(plant.id));
+      }
+    }
+  }
+
+  Future<void> _undoQuickWater(CareActivity activity) async {
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+    try {
+      await context.read<ApiClient>().deleteCareLog(activity.id, token: token);
+      if (!mounted) return;
+      setState(() {
+        _activities = _activities.where((a) => a.id != activity.id).toList();
+      });
+    } on Exception {
+      // Ignore undo failures silently; user can still delete from Care Log tab.
+    }
   }
 
   Future<void> _confirmRemovePlant(GardenPlant plant) async {
@@ -285,6 +347,8 @@ class _MyGardenPageState extends State<MyGardenPage> {
                   gardenPlantId: plant.id,
                   activities: _activities,
                 ),
+                onQuickWater: () => _quickWater(plant),
+                isWatering: _wateringPlantIds.contains(plant.id),
                 onEdit: () => _openEditPlant(plant),
                 onLogCare: () =>
                     _openCareLogForm(initialGardenPlantId: plant.id),

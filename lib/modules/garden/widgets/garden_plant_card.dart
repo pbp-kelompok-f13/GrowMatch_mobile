@@ -12,6 +12,8 @@ class GardenPlantCard extends StatelessWidget {
     required this.onLogCare,
     required this.onRemove,
     this.careStatus,
+    this.onQuickWater,
+    this.isWatering = false,
     super.key,
   });
 
@@ -20,6 +22,8 @@ class GardenPlantCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onLogCare;
   final VoidCallback onRemove;
+  final VoidCallback? onQuickWater;
+  final bool isWatering;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +128,17 @@ class GardenPlantCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
+              if (onQuickWater != null) ...[
+                _ActionPill(
+                  label: 'Water',
+                  icon: Icons.water_drop_rounded,
+                  loading: isWatering,
+                  background: GrowMatchColors.secondary20,
+                  foreground: GrowMatchColors.primaryBase,
+                  onTap: isWatering ? null : onQuickWater,
+                ),
+                const SizedBox(width: 8),
+              ],
               _ActionPill(
                 label: 'Edit',
                 background: GrowMatchColors.secondary10,
@@ -272,12 +287,16 @@ class _ActionPill extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.onTap,
+    this.icon,
+    this.loading = false,
   });
 
   final String label;
+  final IconData? icon;
+  final bool loading;
   final Color background;
   final Color foreground;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -288,19 +307,39 @@ class _ActionPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Center(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: GrowMatchTheme.bodyFont,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: foreground,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (loading) ...[
+                SizedBox(
+                  width: 13,
+                  height: 13,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: foreground,
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ] else if (icon != null) ...[
+                Icon(icon, size: 14, color: foreground),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: GrowMatchTheme.bodyFont,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: foreground,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
