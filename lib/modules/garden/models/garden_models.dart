@@ -1,0 +1,178 @@
+import 'package:json_annotation/json_annotation.dart';
+
+part 'garden_models.g.dart';
+
+/// Jenis aktivitas perawatan tanaman (sesuai `CareActivity.ActivityType` di backend).
+enum CareActivityType {
+  watering('watering', 'Watering'),
+  fertilizing('fertilizing', 'Fertilizing'),
+  pruning('pruning', 'Pruning'),
+  repotting('repotting', 'Repotting'),
+  pestControl('pest_control', 'Pest Control'),
+  other('other', 'Other');
+
+  const CareActivityType(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static CareActivityType fromValue(String raw) {
+    final normalized = raw.trim().toLowerCase();
+    for (final type in CareActivityType.values) {
+      if (type.value == normalized) return type;
+    }
+    return CareActivityType.other;
+  }
+}
+
+/// Model tanaman pribadi pengguna dari endpoint `/api/my-garden/`.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class GardenPlant {
+  const GardenPlant({
+    required this.id,
+    required this.plantId,
+    required this.plantName,
+    this.scientificName = '',
+    this.imageUrl = '',
+    this.nickname = '',
+    this.notes = '',
+    this.dateAdded,
+  });
+
+  /// Mendukung respons DRF flat (`plant_id`, `plant_name`, ...) maupun nested `plant: {...}`.
+  factory GardenPlant.fromJson(Map<String, dynamic> json) {
+    final normalized = Map<String, dynamic>.from(json);
+    final nestedPlant = json['plant'];
+    if (nestedPlant is Map<String, dynamic>) {
+      normalized['plant_id'] ??= nestedPlant['id']?.toString() ?? '';
+      normalized['plant_name'] ??= nestedPlant['name']?.toString() ?? '';
+      normalized['scientific_name'] ??=
+          nestedPlant['scientific_name']?.toString() ?? '';
+      normalized['image_url'] ??= nestedPlant['image_url']?.toString() ?? '';
+    } else if (nestedPlant is String && normalized['plant_id'] == null) {
+      normalized['plant_id'] = nestedPlant;
+    }
+    normalized['plant_id'] ??= '';
+    normalized['plant_name'] ??= '';
+    return _$GardenPlantFromJson(normalized);
+  }
+
+  final int id;
+  final String plantId;
+  final String plantName;
+  final String scientificName;
+  final String imageUrl;
+  final String nickname;
+  final String notes;
+  final DateTime? dateAdded;
+
+  bool get hasNickname => nickname.trim().isNotEmpty;
+
+  /// Judul utama kartu: pakai nickname bila ada, selain itu nama tanaman asli.
+  String get displayName => hasNickname ? nickname.trim() : plantName;
+
+  GardenPlant copyWith({
+    int? id,
+    String? plantId,
+    String? plantName,
+    String? scientificName,
+    String? imageUrl,
+    String? nickname,
+    String? notes,
+    DateTime? dateAdded,
+  }) {
+    return GardenPlant(
+      id: id ?? this.id,
+      plantId: plantId ?? this.plantId,
+      plantName: plantName ?? this.plantName,
+      scientificName: scientificName ?? this.scientificName,
+      imageUrl: imageUrl ?? this.imageUrl,
+      nickname: nickname ?? this.nickname,
+      notes: notes ?? this.notes,
+      dateAdded: dateAdded ?? this.dateAdded,
+    );
+  }
+
+  Map<String, dynamic> toJson() => _$GardenPlantToJson(this);
+}
+
+/// Model catatan aktivitas perawatan tanaman dari endpoint `/api/care-logs/`.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class CareActivity {
+  const CareActivity({
+    required this.id,
+    required this.gardenPlantId,
+    this.gardenPlantName = '',
+    required this.activityType,
+    this.activityTypeDisplay = '',
+    required this.activityDate,
+    this.notes = '',
+    this.createdAt,
+  });
+
+  /// Mendukung respons DRF flat maupun nested `garden_plant: {...}`.
+  factory CareActivity.fromJson(Map<String, dynamic> json) {
+    final normalized = Map<String, dynamic>.from(json);
+    final nested = json['garden_plant'];
+    if (nested is Map<String, dynamic>) {
+      normalized['garden_plant_id'] ??= nested['id'];
+      final nickname = nested['nickname']?.toString().trim() ?? '';
+      final nestedPlant = nested['plant'];
+      final plantName = nestedPlant is Map<String, dynamic>
+          ? (nestedPlant['name']?.toString().trim() ?? '')
+          : (nested['plant_name']?.toString().trim() ?? '');
+      normalized['garden_plant_name'] ??=
+          nickname.isNotEmpty ? nickname : plantName;
+    } else if (nested is int && normalized['garden_plant_id'] == null) {
+      normalized['garden_plant_id'] = nested;
+    }
+    normalized['garden_plant_id'] ??= 0;
+    normalized['garden_plant_name'] ??= '';
+    return _$CareActivityFromJson(normalized);
+  }
+
+  final int id;
+  final int gardenPlantId;
+  final String gardenPlantName;
+  final String activityType;
+  final String activityTypeDisplay;
+  final DateTime activityDate;
+  final String notes;
+  final DateTime? createdAt;
+
+  CareActivityType get typeEnum => CareActivityType.fromValue(activityType);
+
+  /// Label aktivitas dalam Bahasa Inggris untuk konsistensi UI mobile.
+  String get displayType {
+    final mapped = typeEnum;
+    if (mapped != CareActivityType.other ||
+        activityType.trim().toLowerCase() == 'other') {
+      return mapped.label;
+    }
+    return activityTypeDisplay.isNotEmpty ? activityTypeDisplay : activityType;
+  }
+
+  CareActivity copyWith({
+    int? id,
+    int? gardenPlantId,
+    String? gardenPlantName,
+    String? activityType,
+    String? activityTypeDisplay,
+    DateTime? activityDate,
+    String? notes,
+    DateTime? createdAt,
+  }) {
+    return CareActivity(
+      id: id ?? this.id,
+      gardenPlantId: gardenPlantId ?? this.gardenPlantId,
+      gardenPlantName: gardenPlantName ?? this.gardenPlantName,
+      activityType: activityType ?? this.activityType,
+      activityTypeDisplay: activityTypeDisplay ?? this.activityTypeDisplay,
+      activityDate: activityDate ?? this.activityDate,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => _$CareActivityToJson(this);
+}
