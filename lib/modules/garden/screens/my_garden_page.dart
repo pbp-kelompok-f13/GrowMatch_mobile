@@ -7,6 +7,7 @@ import '../../../services/auth_state.dart';
 import '../../../widgets/auth_guard.dart';
 import '../models/garden_care_status.dart';
 import '../models/garden_models.dart';
+import '../widgets/add_plant_sheet.dart';
 import '../widgets/care_log_filters.dart';
 import '../widgets/garden_empty_state.dart';
 import '../widgets/garden_hero_header.dart';
@@ -118,6 +119,22 @@ class _MyGardenPageState extends State<MyGardenPage> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Switch to Catalog tab to add a plant.')),
+    );
+  }
+
+  Future<void> _openAddPlantSheet() async {
+    final added = await showAddPlantSheet(
+      context,
+      existingPlantIds: _plants.map((p) => p.plantId).toSet(),
+      onBrowseCatalog: _openCatalog,
+    );
+    if (added == null || !mounted) return;
+    setState(() {
+      _plants = [added, ..._plants];
+      _activeTab = 0;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${added.displayName} added to My Garden!')),
     );
   }
 
@@ -315,7 +332,7 @@ class _MyGardenPageState extends State<MyGardenPage> {
             GardenHeroHeader(
               activeTabIndex: _activeTab,
               onSelectTab: (index) => setState(() => _activeTab = index),
-              onAddPlant: isLoggedIn ? _openCatalog : _handleLogin,
+              onAddPlant: isLoggedIn ? _openAddPlantSheet : _handleLogin,
             ),
             if (isLoggedIn && !_isLoading && _error == null) ...[
               const SizedBox(height: 14),

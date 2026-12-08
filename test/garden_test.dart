@@ -9,6 +9,7 @@ import 'package:growmatch_mobile/modules/garden/screens/care_log_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/edit_plant_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/garden_plant_detail_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/my_garden_page.dart';
+import 'package:growmatch_mobile/modules/garden/widgets/add_plant_sheet.dart';
 import 'package:growmatch_mobile/modules/garden/widgets/care_log_filters.dart';
 import 'package:growmatch_mobile/services/api_client.dart';
 import 'package:growmatch_mobile/services/auth_state.dart';
@@ -472,6 +473,64 @@ void main() {
       expect(find.text('Care Timeline'), findsOneWidget);
       expect(find.text('Quick Water'), findsOneWidget);
       expect(find.text('FERTILIZING'), findsOneWidget);
+    });
+
+    testWidgets('AddPlantSheet searches catalog and adds plant to My Garden', (
+      tester,
+    ) async {
+      String? addedPlantId;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/plants/api/')) {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'plant-uuid-1',
+                  'name': "Amazonian elephant's ear",
+                  'scientific_name': "Alocasia amazonica 'Polly'",
+                  'image_url': '',
+                },
+                {
+                  'id': 'plant-uuid-2',
+                  'name': 'Monstera',
+                  'scientific_name': 'Monstera deliciosa',
+                  'image_url': '',
+                },
+              ]),
+              200,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/api/my-garden/')) {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            addedPlantId = body['plant_id'] as String?;
+            return http.Response(
+              jsonEncode(_sampleGardenPlantJson(id: 2, nickname: '')),
+              201,
+            );
+          }
+          return http.Response('[]', 200);
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: const Scaffold(
+            body: AddPlantSheet(existingPlantIds: {'plant-uuid-1'}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('In Garden ✓'), findsOneWidget);
+      expect(find.text('Monstera'), findsOneWidget);
+
+      await tester.tap(find.text('+ Add'));
+      await tester.pumpAndSettle();
+
+      expect(addedPlantId, 'plant-uuid-2');
     });
   });
 }
