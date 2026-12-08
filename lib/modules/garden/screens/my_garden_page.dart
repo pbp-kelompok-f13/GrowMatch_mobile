@@ -5,13 +5,17 @@ import '../../../config/theme.dart';
 import '../../../services/api_client.dart';
 import '../../../services/auth_state.dart';
 import '../../../widgets/auth_guard.dart';
+import '../models/garden_care_status.dart';
 import '../models/garden_models.dart';
-import '../widgets/care_activity_card.dart';
+import '../widgets/add_plant_sheet.dart';
+import '../widgets/care_log_filters.dart';
 import '../widgets/garden_empty_state.dart';
 import '../widgets/garden_hero_header.dart';
 import '../widgets/garden_plant_card.dart';
+import '../widgets/garden_summary_strip.dart';
 import 'care_log_form_page.dart';
 import 'edit_plant_page.dart';
+import 'garden_plant_detail_page.dart';
 
 /// Halaman utama tab Garden (`01` My Plants, `02` Care Log, `07`–`08` Empty States).
 class MyGardenPage extends StatefulWidget {
@@ -33,7 +37,11 @@ class _MyGardenPageState extends State<MyGardenPage> {
   List<GardenPlant> _plants = const [];
   List<CareActivity> _activities = const [];
 
+  int? _filterPlantId;
+  CareActivityType? _filterType;
+
   bool _isLoading = false;
+  final Set<int> _wateringPlantIds = {};
   String? _error;
   String? _loadedToken;
 
@@ -114,6 +122,22 @@ class _MyGardenPageState extends State<MyGardenPage> {
     );
   }
 
+  Future<void> _openAddPlantSheet() async {
+    final added = await showAddPlantSheet(
+      context,
+      existingPlantIds: _plants.map((p) => p.plantId).toSet(),
+      onBrowseCatalog: _openCatalog,
+    );
+    if (added == null || !mounted) return;
+    setState(() {
+      _plants = [added, ..._plants];
+      _activeTab = 0;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${added.displayName} added to My Garden!')),
+    );
+  }
+
   Future<void> _openEditPlant(GardenPlant plant) async {
     final updated = await Navigator.push<GardenPlant>(
       context,
@@ -123,6 +147,21 @@ class _MyGardenPageState extends State<MyGardenPage> {
     setState(() {
       _plants = _plants.map((p) => p.id == updated.id ? updated : p).toList();
     });
+  }
+
+  Future<void> _openPlantDetail(GardenPlant plant) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GardenPlantDetailPage(
+          gardenPlant: plant,
+          initialActivities: _activities,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      await _loadData();
+    }
   }
 
   Future<void> _openCareLogForm({
@@ -142,6 +181,67 @@ class _MyGardenPageState extends State<MyGardenPage> {
     );
     if (saved == null || !mounted) return;
     await _loadData();
+  }
+
+  Future<void> _quickWater(GardenPlant plant) async {
+    if (_wateringPlantIds.contains(plant.id)) return;
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    setState(() => _wateringPlantIds.add(plant.id));
+    try {
+      final created = await context.read<ApiClient>().createCareLog(
+        token: token,
+        gardenPlantId: plant.id,
+        activityType: CareActivityType.watering.value,
+        activityDate: DateTime.now(),
+        notes: 'Quick watering logged.',
+      );
+      if (!mounted) return;
+      setState(() {
+        _activities = [created, ..._activities];
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Watered ${plant.displayName}!'),
+            action: SnackBarAction(
+              label: 'Undo',
+              textColor: GrowMatchColors.secondary30,
+              onPressed: () => _undoQuickWater(created),
+            ),
+          ),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.readableMessage)),
+      );
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to log watering.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _wateringPlantIds.remove(plant.id));
+      }
+    }
+  }
+
+  Future<void> _undoQuickWater(CareActivity activity) async {
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+    try {
+      await context.read<ApiClient>().deleteCareLog(activity.id, token: token);
+      if (!mounted) return;
+      setState(() {
+        _activities = _activities.where((a) => a.id != activity.id).toList();
+      });
+    } on Exception {
+      // Ignore undo failures silently; user can still delete from Care Log tab.
+    }
   }
 
   Future<void> _confirmRemovePlant(GardenPlant plant) async {
@@ -232,8 +332,23 @@ class _MyGardenPageState extends State<MyGardenPage> {
             GardenHeroHeader(
               activeTabIndex: _activeTab,
               onSelectTab: (index) => setState(() => _activeTab = index),
-              onAddPlant: isLoggedIn ? _openCatalog : _handleLogin,
+              onAddPlant: isLoggedIn ? _openAddPlantSheet : _handleLogin,
             ),
+            if (isLoggedIn && !_isLoading && _error == null) ...[
+              const SizedBox(height: 14),
+              GardenSummaryStrip(
+                plantCount: _plants.length,
+                needsWaterCount: _plants
+                    .where(
+                      (p) => GardenPlantCareStatus.fromActivities(
+                        gardenPlantId: p.id,
+                        activities: _activities,
+                      ).needsWatering,
+                    )
+                    .length,
+                recentLogsCount: _countRecentLogs(),
+              ),
+            ],
             const SizedBox(height: 20),
             if (!isLoggedIn)
               GardenEmptyState(
@@ -261,6 +376,13 @@ class _MyGardenPageState extends State<MyGardenPage> {
     );
   }
 
+  int _countRecentLogs() {
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    return _activities
+        .where((a) => a.activityDate.toLocal().isAfter(cutoff))
+        .length;
+  }
+
   Widget _buildPlantsTab() {
     if (_plants.isEmpty) {
       return GardenEmptyState(
@@ -280,6 +402,13 @@ class _MyGardenPageState extends State<MyGardenPage> {
               padding: const EdgeInsets.only(bottom: 12),
               child: GardenPlantCard(
                 gardenPlant: plant,
+                careStatus: GardenPlantCareStatus.fromActivities(
+                  gardenPlantId: plant.id,
+                  activities: _activities,
+                ),
+                onTap: () => _openPlantDetail(plant),
+                onQuickWater: () => _quickWater(plant),
+                isWatering: _wateringPlantIds.contains(plant.id),
                 onEdit: () => _openEditPlant(plant),
                 onLogCare: () =>
                     _openCareLogForm(initialGardenPlantId: plant.id),
@@ -295,6 +424,16 @@ class _MyGardenPageState extends State<MyGardenPage> {
     final plantNameById = {
       for (final p in _plants) p.id: p.displayName,
     };
+    final hasActiveFilters = _filterPlantId != null || _filterType != null;
+    final filtered = _activities.where((activity) {
+      if (_filterPlantId != null && activity.gardenPlantId != _filterPlantId) {
+        return false;
+      }
+      if (_filterType != null && activity.typeEnum != _filterType) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,6 +483,16 @@ class _MyGardenPageState extends State<MyGardenPage> {
             ),
           ],
         ),
+        if (_activities.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          CareLogFilterBar(
+            plants: _plants,
+            selectedPlantId: _filterPlantId,
+            selectedType: _filterType,
+            onPlantChanged: (id) => setState(() => _filterPlantId = id),
+            onTypeChanged: (type) => setState(() => _filterType = type),
+          ),
+        ],
         const SizedBox(height: 14),
         if (_activities.isEmpty)
           GardenEmptyState(
@@ -357,17 +506,26 @@ class _MyGardenPageState extends State<MyGardenPage> {
                 ? 'No plants in My Garden yet? Add a plant from the Plant Catalog first before logging care activities.'
                 : null,
           )
+        else if (filtered.isEmpty && hasActiveFilters)
+          GardenEmptyState(
+            icon: Icons.filter_list_off_rounded,
+            title: 'No logs match these filters',
+            description:
+                'Try selecting another plant or activity type to view your care history.',
+            ctaLabel: 'Reset filters',
+            onCtaPressed: () {
+              setState(() {
+                _filterPlantId = null;
+                _filterType = null;
+              });
+            },
+          )
         else
-          ..._activities.map(
-            (activity) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: CareActivityCard(
-                activity: activity,
-                fallbackPlantName: plantNameById[activity.gardenPlantId],
-                onEdit: () => _openCareLogForm(existing: activity),
-                onDelete: () => _confirmDeleteActivity(activity),
-              ),
-            ),
+          CareLogGroupedList(
+            activities: filtered,
+            plantNameById: plantNameById,
+            onEdit: (activity) => _openCareLogForm(existing: activity),
+            onDelete: _confirmDeleteActivity,
           ),
       ],
     );

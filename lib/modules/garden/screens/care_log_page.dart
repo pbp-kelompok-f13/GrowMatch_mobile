@@ -6,7 +6,7 @@ import '../../../services/api_client.dart';
 import '../../../services/auth_state.dart';
 import '../../../widgets/auth_guard.dart';
 import '../models/garden_models.dart';
-import '../widgets/care_activity_card.dart';
+import '../widgets/care_log_filters.dart';
 import '../widgets/garden_empty_state.dart';
 import 'care_log_form_page.dart';
 
@@ -21,6 +21,9 @@ class CareLogPage extends StatefulWidget {
 class _CareLogPageState extends State<CareLogPage> {
   List<GardenPlant> _plants = const [];
   List<CareActivity> _activities = const [];
+
+  int? _filterPlantId;
+  CareActivityType? _filterType;
 
   bool _isLoading = false;
   String? _error;
@@ -143,6 +146,16 @@ class _CareLogPageState extends State<CareLogPage> {
     final plantNameById = {
       for (final p in _plants) p.id: p.displayName,
     };
+    final hasActiveFilters = _filterPlantId != null || _filterType != null;
+    final filtered = _activities.where((activity) {
+      if (_filterPlantId != null && activity.gardenPlantId != _filterPlantId) {
+        return false;
+      }
+      if (_filterType != null && activity.typeEnum != _filterType) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return Scaffold(
       backgroundColor: GrowMatchColors.paper,
@@ -258,18 +271,37 @@ class _CareLogPageState extends State<CareLogPage> {
                       ? 'No plants in My Garden yet? Add a plant from the Plant Catalog first before logging care activities.'
                       : null,
                 )
-              else
-                ..._activities.map(
-                  (activity) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: CareActivityCard(
-                      activity: activity,
-                      fallbackPlantName: plantNameById[activity.gardenPlantId],
-                      onEdit: () => _openForm(existing: activity),
-                      onDelete: () => _confirmDelete(activity),
-                    ),
-                  ),
+              else ...[
+                CareLogFilterBar(
+                  plants: _plants,
+                  selectedPlantId: _filterPlantId,
+                  selectedType: _filterType,
+                  onPlantChanged: (id) => setState(() => _filterPlantId = id),
+                  onTypeChanged: (type) => setState(() => _filterType = type),
                 ),
+                const SizedBox(height: 16),
+                if (filtered.isEmpty && hasActiveFilters)
+                  GardenEmptyState(
+                    icon: Icons.filter_list_off_rounded,
+                    title: 'No logs match these filters',
+                    description:
+                        'Try selecting another plant or activity type to view your care history.',
+                    ctaLabel: 'Reset filters',
+                    onCtaPressed: () {
+                      setState(() {
+                        _filterPlantId = null;
+                        _filterType = null;
+                      });
+                    },
+                  )
+                else
+                  CareLogGroupedList(
+                    activities: filtered,
+                    plantNameById: plantNameById,
+                    onEdit: (activity) => _openForm(existing: activity),
+                    onDelete: _confirmDelete,
+                  ),
+              ],
             ],
           ),
         ),
