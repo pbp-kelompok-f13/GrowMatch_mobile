@@ -5,10 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../../../config/theme.dart';
 import '../../../services/api_client.dart';
+import '../../../services/auth_state.dart';
 import '../models/plant.dart';
 import '../widgets/catalog_style.dart';
 import '../widgets/catalog_widgets.dart';
 import '../widgets/plant_card.dart';
+import 'plant_detail_page.dart';
+import 'plant_form_page.dart';
 
 /// The Plant Catalog tab: search, filters and the list of plants.
 class CatalogPage extends StatefulWidget {
@@ -95,26 +98,14 @@ class _CatalogPageState extends State<CatalogPage> {
         _loading = false;
         _failed = false;
       });
-    } catch (e, stackTrace) {
-    debugPrint('CATALOG ERROR: $e');
-    debugPrintStack(stackTrace: stackTrace);
+    } on Object {
+      if (!mounted || requestId != _requestId) return;
 
-    if (!mounted || requestId != _requestId) return;
-
-    setState(() {
-      _loading = false;
-      _failed = !quiet || _plants.isEmpty;
-    });
-  }
-    
-    // on Object {
-    //   if (!mounted || requestId != _requestId) return;
-
-    //   setState(() {
-    //     _loading = false;
-    //     _failed = !quiet || _plants.isEmpty;
-    //   });
-    // }
+      setState(() {
+        _loading = false;
+        _failed = !quiet || _plants.isEmpty;
+      });
+    }
   }
 
   void _onSearchChanged(String _) {
@@ -135,8 +126,42 @@ class _CatalogPageState extends State<CatalogPage> {
     _load();
   }
 
+  /// Opens the selected plant detail page.
+  Future<void> _openDetail(Plant plant) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlantDetailPage(plant: plant),
+      ),
+    );
+
+    // Refresh the catalog when returning from the detail page.
+    if (mounted) {
+      _load(quiet: true);
+    }
+  }
+
+  Future<void> _addPlant() async {
+    final created = await Navigator.push<Plant>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const PlantFormPage(),
+      ),
+    );
+
+    if (!mounted || created == null) return;
+
+    await _load(quiet: true);
+
+    if (mounted) {
+      _openDetail(created);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isStaff = context.watch<AuthState>().isStaff;
+
     return RefreshIndicator(
       onRefresh: () async {
         await _loadOptions();
@@ -146,7 +171,7 @@ class _CatalogPageState extends State<CatalogPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
         children: [
-          _buildHero(),
+          _buildHero(isStaff),
           _buildSearchRow(),
           if (_filtersOpen) _buildFilters(),
           _buildResults(),
@@ -155,8 +180,7 @@ class _CatalogPageState extends State<CatalogPage> {
     );
   }
 
-  /// Main catalog introduction.
-  Widget _buildHero() {
+  Widget _buildHero(bool isStaff) {
     return Container(
       width: double.infinity,
       color: CatalogColors.hero,
@@ -186,6 +210,15 @@ class _CatalogPageState extends State<CatalogPage> {
               style: CatalogText.body(16, height: 1.55),
             ),
           ),
+          if (isStaff) ...[
+            const SizedBox(height: 24),
+            PinkButton(
+              label: 'Add plant',
+              icon: Icons.add_rounded,
+              expanded: false,
+              onPressed: _addPlant,
+            ),
+          ],
         ],
       ),
     );
@@ -434,9 +467,7 @@ class _CatalogPageState extends State<CatalogPage> {
             PlantCard(
               plant: _plants[i],
               index: i,
-              onTap: () {
-                // Plant detail navigation will be implemented later.
-              },
+              onTap: () => _openDetail(_plants[i]),
             ),
         ],
       );
