@@ -33,7 +33,7 @@ class _AppShellState extends State<AppShell> {
     HomePage(onSelectTab: _selectTab),
     const CatalogPage(),
     const RecommendationPage(),
-    const MyGardenPage(),
+    MyGardenPage(onExploreCatalog: () => _selectTab(1)),
     const ProfilePage(),
   ];
 
