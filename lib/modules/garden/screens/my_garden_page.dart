@@ -7,7 +7,7 @@ import '../../../services/auth_state.dart';
 import '../../../widgets/auth_guard.dart';
 import '../models/garden_care_status.dart';
 import '../models/garden_models.dart';
-import '../widgets/care_activity_card.dart';
+import '../widgets/care_log_filters.dart';
 import '../widgets/garden_empty_state.dart';
 import '../widgets/garden_hero_header.dart';
 import '../widgets/garden_plant_card.dart';
@@ -34,6 +34,9 @@ class _MyGardenPageState extends State<MyGardenPage> {
   late int _activeTab;
   List<GardenPlant> _plants = const [];
   List<CareActivity> _activities = const [];
+
+  int? _filterPlantId;
+  CareActivityType? _filterType;
 
   bool _isLoading = false;
   final Set<int> _wateringPlantIds = {};
@@ -387,6 +390,16 @@ class _MyGardenPageState extends State<MyGardenPage> {
     final plantNameById = {
       for (final p in _plants) p.id: p.displayName,
     };
+    final hasActiveFilters = _filterPlantId != null || _filterType != null;
+    final filtered = _activities.where((activity) {
+      if (_filterPlantId != null && activity.gardenPlantId != _filterPlantId) {
+        return false;
+      }
+      if (_filterType != null && activity.typeEnum != _filterType) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -436,6 +449,16 @@ class _MyGardenPageState extends State<MyGardenPage> {
             ),
           ],
         ),
+        if (_activities.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          CareLogFilterBar(
+            plants: _plants,
+            selectedPlantId: _filterPlantId,
+            selectedType: _filterType,
+            onPlantChanged: (id) => setState(() => _filterPlantId = id),
+            onTypeChanged: (type) => setState(() => _filterType = type),
+          ),
+        ],
         const SizedBox(height: 14),
         if (_activities.isEmpty)
           GardenEmptyState(
@@ -449,17 +472,26 @@ class _MyGardenPageState extends State<MyGardenPage> {
                 ? 'No plants in My Garden yet? Add a plant from the Plant Catalog first before logging care activities.'
                 : null,
           )
+        else if (filtered.isEmpty && hasActiveFilters)
+          GardenEmptyState(
+            icon: Icons.filter_list_off_rounded,
+            title: 'No logs match these filters',
+            description:
+                'Try selecting another plant or activity type to view your care history.',
+            ctaLabel: 'Reset filters',
+            onCtaPressed: () {
+              setState(() {
+                _filterPlantId = null;
+                _filterType = null;
+              });
+            },
+          )
         else
-          ..._activities.map(
-            (activity) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: CareActivityCard(
-                activity: activity,
-                fallbackPlantName: plantNameById[activity.gardenPlantId],
-                onEdit: () => _openCareLogForm(existing: activity),
-                onDelete: () => _confirmDeleteActivity(activity),
-              ),
-            ),
+          CareLogGroupedList(
+            activities: filtered,
+            plantNameById: plantNameById,
+            onEdit: (activity) => _openCareLogForm(existing: activity),
+            onDelete: _confirmDeleteActivity,
           ),
       ],
     );
