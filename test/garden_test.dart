@@ -8,8 +8,10 @@ import 'package:growmatch_mobile/modules/garden/screens/care_log_form_page.dart'
 import 'package:growmatch_mobile/modules/garden/screens/care_log_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/edit_plant_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/garden_plant_detail_page.dart';
+import 'package:growmatch_mobile/modules/garden/screens/growth_journal_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/my_garden_page.dart';
 import 'package:growmatch_mobile/modules/garden/widgets/add_plant_sheet.dart';
+import 'package:growmatch_mobile/modules/garden/widgets/garden_weather_banner.dart';
 import 'package:growmatch_mobile/modules/garden/widgets/care_log_filters.dart';
 import 'package:growmatch_mobile/services/api_client.dart';
 import 'package:growmatch_mobile/services/auth_state.dart';
@@ -531,6 +533,182 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(addedPlantId, 'plant-uuid-2');
+    });
+
+    test('weather-aware reminder accelerates in hot weather and delays humid outdoor', () {
+      final now = DateTime(2026, 12, 8, 12, 0);
+      final wateredTwoDaysAgo = CareActivity.fromJson({
+        ..._sampleCareActivityJson(activityType: 'watering'),
+        'activity_date': DateTime(2026, 12, 6, 8, 0).toUtc().toIso8601String(),
+      });
+
+      final indoorPlant = GardenPlant.fromJson({
+        ..._sampleGardenPlantJson(),
+        'watering_interval_days': 3,
+        'is_outdoor': false,
+      });
+
+      final hotWeather = const GardenWeatherInfo(
+        city: 'Jakarta',
+        temperature: 34.0,
+        humidity: 48.0,
+      );
+      final hotStatus = GardenPlantCareStatus.fromPlantAndActivities(
+        plant: indoorPlant,
+        activities: [wateredTwoDaysAgo],
+        weather: hotWeather,
+        now: now,
+      );
+      expect(hotStatus.needsWatering, isTrue);
+      expect(hotStatus.statusLabel, 'Due today · Hot weather');
+
+      final outdoorPlant = GardenPlant.fromJson({
+        ..._sampleGardenPlantJson(),
+        'watering_interval_days': 2,
+        'is_outdoor': true,
+      });
+      final humidWeather = const GardenWeatherInfo(
+        city: 'Bogor',
+        temperature: 26.0,
+        humidity: 90.0,
+      );
+      final humidStatus = GardenPlantCareStatus.fromPlantAndActivities(
+        plant: outdoorPlant,
+        activities: [wateredTwoDaysAgo],
+        weather: humidWeather,
+        now: now,
+      );
+      expect(humidStatus.needsWatering, isFalse);
+      expect(humidStatus.isWeatherDelayed, isTrue);
+      expect(humidStatus.statusLabel, 'Delayed · Humid weather');
+    });
+
+    testWidgets('GardenWeatherBanner displays local weather and due count', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: GardenWeatherBanner(
+              weather: GardenWeatherInfo(
+                city: 'Jakarta',
+                temperature: 33.5,
+                humidity: 50.0,
+              ),
+              dueCount: 2,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Jakarta · 34°C · 50% RH'), findsOneWidget);
+      expect(find.text('2 plants need watering today'), findsOneWidget);
+    });
+
+    testWidgets('GrowthJournalPage renders Before vs Latest comparison from photo logs', (
+      tester,
+    ) async {
+      final api = ApiClient(
+        client: MockClient((_) async => http.Response('{}', 404)),
+      );
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+      final earlier = CareActivity.fromJson({
+        ..._sampleCareActivityJson(id: 21, activityType: 'watering'),
+        'activity_date': DateTime(2026, 11, 10).toUtc().toIso8601String(),
+        'photo_url': 'https://example.com/before.jpg',
+        'notes': 'First leaf unfurling',
+      });
+      final latest = CareActivity.fromJson({
+        ..._sampleCareActivityJson(id: 22, activityType: 'fertilizing'),
+        'activity_date': DateTime(2026, 12, 8).toUtc().toIso8601String(),
+        'photo_url': 'https://example.com/latest.jpg',
+        'notes': 'Full lush canopy!',
+      });
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: GrowthJournalPage(
+            gardenPlant: plant,
+            initialActivities: [latest, earlier],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('BEFORE VS LATEST'), findsOneWidget);
+      expect(find.text('Before'), findsOneWidget);
+      expect(find.text('Latest'), findsOneWidget);
+      expect(find.text('Timeline (2 photos)'), findsOneWidget);
+      expect(find.text('Full lush canopy!'), findsOneWidget);
+    });
+
+    testWidgets('MyGardenPage groups by zone and supports bulk Water All in Zone', (
+      tester,
+    ) async {
+      String? bulkWateredZone;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/api/my-garden/')) {
+            return http.Response(
+              jsonEncode([
+                {
+                  ..._sampleGardenPlantJson(id: 1, nickname: 'Balcony Monstera'),
+                  'zone': 'balcony',
+                  'zone_display': 'Balcony',
+                },
+                {
+                  ..._sampleGardenPlantJson(id: 2, nickname: 'Desk Pothos'),
+                  'zone': 'study_desk',
+                  'zone_display': 'Study Desk',
+                },
+              ]),
+              200,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/api/my-garden/water-zone/')) {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            bulkWateredZone = body['zone'] as String?;
+            return http.Response(
+              jsonEncode({
+                'zone': bulkWateredZone,
+                'watered_count': 1,
+                'activities': [
+                  _sampleCareActivityJson(
+                    id: 55,
+                    gardenPlantId: 1,
+                    activityType: 'watering',
+                  ),
+                ],
+              }),
+              201,
+            );
+          }
+          if (request.url.path.endsWith('/api/care-logs/')) {
+            return http.Response('[]', 200);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: const Scaffold(body: MyGardenPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('All Zones (2)'), findsOneWidget);
+      expect(find.text('Balcony (1)'), findsOneWidget);
+      expect(find.text('Water All in Balcony'), findsOneWidget);
+
+      await tester.tap(find.text('Water All in Balcony'));
+      await tester.pumpAndSettle();
+
+      expect(bulkWateredZone, 'balcony');
+      expect(find.text('Watered 1 plant in Balcony!'), findsOneWidget);
     });
   });
 }

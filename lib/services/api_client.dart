@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -479,9 +480,15 @@ class ApiClient {
 
   // My Garden & Care Log (PIC: Kaysan Salman Ali Kusumah)
 
-  Future<List<GardenPlant>> getGardenPlants({required String token}) async {
+  Future<List<GardenPlant>> getGardenPlants({
+    required String token,
+    String? zone,
+  }) async {
     final response = await _client.get(
-      ApiConfig.uri(ApiConfig.myGarden),
+      ApiConfig.uri(
+        ApiConfig.myGarden,
+        zone == null || zone.isEmpty ? null : {'zone': zone},
+      ),
       headers: _headers(token: token),
     );
     _ensureSuccess(response);
@@ -496,15 +503,22 @@ class ApiClient {
     required String plantId,
     String nickname = '',
     String notes = '',
+    int? wateringIntervalDays,
+    bool? isOutdoor,
+    String? zone,
   }) async {
+    final payload = <String, dynamic>{
+      'plant_id': plantId,
+      'nickname': nickname.trim(),
+      'notes': notes.trim(),
+      'watering_interval_days': ?wateringIntervalDays,
+      'is_outdoor': ?isOutdoor,
+      'zone': ?zone,
+    };
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.myGarden),
       headers: _headers(token: token, json: true),
-      body: jsonEncode({
-        'plant_id': plantId,
-        'nickname': nickname.trim(),
-        'notes': notes.trim(),
-      }),
+      body: jsonEncode(payload),
     );
     _ensureSuccess(response);
 
@@ -516,10 +530,16 @@ class ApiClient {
     required String token,
     String? nickname,
     String? notes,
+    int? wateringIntervalDays,
+    bool? isOutdoor,
+    String? zone,
   }) async {
     final payload = <String, dynamic>{
       if (nickname != null) 'nickname': nickname.trim(),
       if (notes != null) 'notes': notes.trim(),
+      'watering_interval_days': ?wateringIntervalDays,
+      'is_outdoor': ?isOutdoor,
+      'zone': ?zone,
     };
 
     final response = await _client.patch(
@@ -530,6 +550,44 @@ class ApiClient {
     _ensureSuccess(response);
 
     return GardenPlant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Menyiram semua tanaman di satu zona secara massal (`POST /api/my-garden/water-zone/`).
+  Future<BulkWaterZoneResponse> bulkWaterZone({
+    required String token,
+    required String zone,
+    bool skipAlreadyWateredToday = false,
+  }) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.myGardenWaterZone),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode({
+        'zone': zone,
+        'skip_already_watered_today': skipAlreadyWateredToday,
+      }),
+    );
+    _ensureSuccess(response);
+
+    return BulkWaterZoneResponse.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
+  }
+
+  /// Mengambil ringkasan cuaca & pengingat penyiraman adaptif.
+  Future<GardenRemindersResponse> getGardenReminders({
+    required String token,
+  }) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.myGardenReminders),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    final decoded = _decode(response);
+    if (decoded is! Map<String, dynamic>) {
+      return const GardenRemindersResponse();
+    }
+    return GardenRemindersResponse.fromJson(decoded);
   }
 
   Future<void> removeGardenPlant(int id, {required String token}) async {
@@ -564,7 +622,32 @@ class ApiClient {
     required String activityType,
     required DateTime activityDate,
     String notes = '',
+    Uint8List? photoBytes,
+    String? photoFilename,
   }) async {
+    if (photoBytes != null && photoBytes.isNotEmpty) {
+      final request = http.MultipartRequest(
+        'POST',
+        ApiConfig.uri(ApiConfig.careLogs),
+      )
+        ..headers.addAll(_headers(token: token))
+        ..fields['garden_plant'] = gardenPlantId.toString()
+        ..fields['activity_type'] = activityType
+        ..fields['activity_date'] = activityDate.toUtc().toIso8601String()
+        ..fields['notes'] = notes.trim()
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'photo',
+            photoBytes,
+            filename: photoFilename ?? 'growth_photo.jpg',
+          ),
+        );
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      _ensureSuccess(response);
+      return CareActivity.fromJson(_decode(response) as Map<String, dynamic>);
+    }
+
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.careLogs),
       headers: _headers(token: token, json: true),
@@ -578,6 +661,22 @@ class ApiClient {
     _ensureSuccess(response);
 
     return CareActivity.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Mengambil galeri pertumbuhan foto (Before–After) untuk satu tanaman.
+  Future<GrowthJournalResponse> getGrowthJournal(
+    int gardenPlantId, {
+    required String token,
+  }) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.careLogGrowth(gardenPlantId)),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    return GrowthJournalResponse.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
   }
 
   Future<CareActivity> updateCareLog(

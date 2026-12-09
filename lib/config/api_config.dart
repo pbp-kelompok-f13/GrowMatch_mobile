@@ -59,8 +59,13 @@ class ApiConfig {
   // My Garden & Care Log (PIC: Kaysan Salman Ali Kusumah)
   static const String myGarden = '/api/my-garden/';
   static String myGardenDetail(Object id) => '/api/my-garden/$id/';
+  static const String myGardenReminders = '/api/my-garden/reminders/';
+  static const String myGardenZones = '/api/my-garden/zones/';
+  static const String myGardenWaterZone = '/api/my-garden/water-zone/';
   static const String careLogs = '/api/care-logs/';
   static String careLogDetail(Object id) => '/api/care-logs/$id/';
+  static String careLogGrowth(Object gardenPlantId) =>
+      '/api/care-logs/growth/$gardenPlantId/';
 
   // Plant Reviews (PIC: Leow Vincent Vintizel)
   static String plantReviews(Object plantId) => '/reviews/api/plants/$plantId/';

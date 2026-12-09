@@ -13,6 +13,8 @@ import '../widgets/garden_empty_state.dart';
 import '../widgets/garden_hero_header.dart';
 import '../widgets/garden_plant_card.dart';
 import '../widgets/garden_summary_strip.dart';
+import '../widgets/garden_weather_banner.dart';
+import '../widgets/garden_zone_bar.dart';
 import 'care_log_form_page.dart';
 import 'edit_plant_page.dart';
 import 'garden_plant_detail_page.dart';
@@ -36,12 +38,15 @@ class _MyGardenPageState extends State<MyGardenPage> {
   late int _activeTab;
   List<GardenPlant> _plants = const [];
   List<CareActivity> _activities = const [];
+  GardenWeatherInfo? _weather;
 
   int? _filterPlantId;
   CareActivityType? _filterType;
+  GardenZone? _selectedZone;
 
   bool _isLoading = false;
   final Set<int> _wateringPlantIds = {};
+  final Set<GardenZone> _wateringZones = {};
   String? _error;
   String? _loadedToken;
 
@@ -60,6 +65,7 @@ class _MyGardenPageState extends State<MyGardenPage> {
       if (token == null) {
         _plants = const [];
         _activities = const [];
+        _weather = null;
         _error = null;
         _isLoading = false;
       } else {
@@ -85,10 +91,18 @@ class _MyGardenPageState extends State<MyGardenPage> {
         api.getGardenPlants(token: token),
         api.getCareLogs(token: token),
       ]);
+      GardenWeatherInfo? weather;
+      try {
+        final reminders = await api.getGardenReminders(token: token);
+        weather = reminders.weather;
+      } on Object {
+        // Endpoint optional on older backends; keep local fallback.
+      }
       if (!mounted) return;
       setState(() {
         _plants = results[0] as List<GardenPlant>;
         _activities = results[1] as List<CareActivity>;
+        _weather = weather;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -340,14 +354,30 @@ class _MyGardenPageState extends State<MyGardenPage> {
                 plantCount: _plants.length,
                 needsWaterCount: _plants
                     .where(
-                      (p) => GardenPlantCareStatus.fromActivities(
-                        gardenPlantId: p.id,
+                      (p) => GardenPlantCareStatus.fromPlantAndActivities(
+                        plant: p,
                         activities: _activities,
+                        weather: _weather,
                       ).needsWatering,
                     )
                     .length,
                 recentLogsCount: _countRecentLogs(),
               ),
+              if (_weather != null && _weather!.hasTelemetry) ...[
+                const SizedBox(height: 12),
+                GardenWeatherBanner(
+                  weather: _weather,
+                  dueCount: _plants
+                      .where(
+                        (p) => GardenPlantCareStatus.fromPlantAndActivities(
+                          plant: p,
+                          activities: _activities,
+                          weather: _weather,
+                        ).needsWatering,
+                      )
+                      .length,
+                ),
+              ],
             ],
             const SizedBox(height: 20),
             if (!isLoggedIn)
@@ -383,6 +413,72 @@ class _MyGardenPageState extends State<MyGardenPage> {
         .length;
   }
 
+  Future<void> _bulkWaterZone(GardenZone zone) async {
+    if (_wateringZones.contains(zone)) return;
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    final zonePlants = _plants.where((p) => p.zoneEnum == zone).toList();
+    if (zonePlants.isEmpty) return;
+
+    setState(() => _wateringZones.add(zone));
+    try {
+      final api = context.read<ApiClient>();
+      List<CareActivity> createdLogs;
+      int wateredCount;
+      try {
+        final result = await api.bulkWaterZone(token: token, zone: zone.value);
+        createdLogs = result.activities;
+        wateredCount = result.wateredCount > 0
+            ? result.wateredCount
+            : createdLogs.length;
+      } on ApiException catch (e) {
+        if (e.statusCode != 404 && e.statusCode != 405) rethrow;
+        // Graceful fallback for older backends without /api/my-garden/water-zone/
+        createdLogs = await Future.wait(
+          zonePlants.map(
+            (p) => api.createCareLog(
+              token: token,
+              gardenPlantId: p.id,
+              activityType: CareActivityType.watering.value,
+              activityDate: DateTime.now(),
+              notes: 'Bulk watered (${zone.label}).',
+            ),
+          ),
+        );
+        wateredCount = createdLogs.length;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _activities = [...createdLogs, ..._activities];
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Watered $wateredCount ${wateredCount == 1 ? 'plant' : 'plants'} in ${zone.label}!',
+            ),
+          ),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.readableMessage)),
+      );
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to bulk water zone.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _wateringZones.remove(zone));
+      }
+    }
+  }
+
   Widget _buildPlantsTab() {
     if (_plants.isEmpty) {
       return GardenEmptyState(
@@ -395,28 +491,62 @@ class _MyGardenPageState extends State<MyGardenPage> {
       );
     }
 
+    final visiblePlants = _selectedZone == null
+        ? _plants
+        : _plants.where((p) => p.zoneEnum == _selectedZone).toList();
+
+    final grouped = <GardenZone, List<GardenPlant>>{};
+    for (final plant in visiblePlants) {
+      grouped.putIfAbsent(plant.zoneEnum, () => []).add(plant);
+    }
+    final showZoneHeaders = grouped.length > 1 || _selectedZone != null;
+
     return Column(
-      children: _plants
-          .map(
-            (plant) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: GardenPlantCard(
-                gardenPlant: plant,
-                careStatus: GardenPlantCareStatus.fromActivities(
-                  gardenPlantId: plant.id,
-                  activities: _activities,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GardenZoneFilterBar(
+          plants: _plants,
+          selectedZone: _selectedZone,
+          onSelectZone: (zone) => setState(() => _selectedZone = zone),
+        ),
+        if (grouped.length > 1 || _selectedZone != null)
+          const SizedBox(height: 12),
+        ...grouped.entries.expand((entry) {
+          final zone = entry.key;
+          final zonePlants = entry.value;
+          return [
+            if (showZoneHeaders) ...[
+              GardenZoneGroupHeader(
+                zone: zone,
+                plantCount: zonePlants.length,
+                isWatering: _wateringZones.contains(zone),
+                onWaterAll: () => _bulkWaterZone(zone),
+              ),
+              const SizedBox(height: 10),
+            ],
+            ...zonePlants.map(
+              (plant) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GardenPlantCard(
+                  gardenPlant: plant,
+                  careStatus: GardenPlantCareStatus.fromPlantAndActivities(
+                    plant: plant,
+                    activities: _activities,
+                    weather: _weather,
+                  ),
+                  onTap: () => _openPlantDetail(plant),
+                  onQuickWater: () => _quickWater(plant),
+                  isWatering: _wateringPlantIds.contains(plant.id),
+                  onEdit: () => _openEditPlant(plant),
+                  onLogCare: () =>
+                      _openCareLogForm(initialGardenPlantId: plant.id),
+                  onRemove: () => _confirmRemovePlant(plant),
                 ),
-                onTap: () => _openPlantDetail(plant),
-                onQuickWater: () => _quickWater(plant),
-                isWatering: _wateringPlantIds.contains(plant.id),
-                onEdit: () => _openEditPlant(plant),
-                onLogCare: () =>
-                    _openCareLogForm(initialGardenPlantId: plant.id),
-                onRemove: () => _confirmRemovePlant(plant),
               ),
             ),
-          )
-          .toList(),
+          ];
+        }),
+      ],
     );
   }
 

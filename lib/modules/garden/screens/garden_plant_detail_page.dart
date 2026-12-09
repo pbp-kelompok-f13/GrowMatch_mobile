@@ -10,6 +10,7 @@ import '../widgets/care_log_filters.dart';
 import '../widgets/garden_empty_state.dart';
 import 'care_log_form_page.dart';
 import 'edit_plant_page.dart';
+import 'growth_journal_page.dart';
 
 /// Halaman detail tanaman pribadi dengan catatan & timeline Care Log khusus tanaman ini.
 class GardenPlantDetailPage extends StatefulWidget {
@@ -118,6 +119,18 @@ class _GardenPlantDetailPageState extends State<GardenPlantDetailPage> {
         setState(() => _isWatering = false);
       }
     }
+  }
+
+  void _openGrowthJournal() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GrowthJournalPage(
+          gardenPlant: _plant,
+          initialActivities: _activities,
+        ),
+      ),
+    );
   }
 
   Future<void> _openEdit() async {
@@ -247,6 +260,11 @@ class _GardenPlantDetailPageState extends State<GardenPlantDetailPage> {
             overflow: TextOverflow.ellipsis,
           ),
           actions: [
+            IconButton(
+              onPressed: _openGrowthJournal,
+              tooltip: 'Growth Journal',
+              icon: const Icon(Icons.photo_library_outlined),
+            ),
             IconButton(
               onPressed: _openEdit,
               tooltip: 'Edit plant',
