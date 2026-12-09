@@ -42,6 +42,7 @@ Map<String, dynamic> _$GardenWeatherInfoToJson(GardenWeatherInfo instance) =>
 
 WateringReminder _$WateringReminderFromJson(Map<String, dynamic> json) =>
     WateringReminder(
+      gardenPlantId: (json['garden_plant_id'] as num?)?.toInt(),
       status: json['status'] as String? ?? 'upcoming',
       daysUntilDue: (json['days_until_due'] as num?)?.toInt(),
       nextDueDate: json['next_due_date'] == null
@@ -52,6 +53,7 @@ WateringReminder _$WateringReminderFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$WateringReminderToJson(WateringReminder instance) =>
     <String, dynamic>{
+      'garden_plant_id': instance.gardenPlantId,
       'status': instance.status,
       'days_until_due': instance.daysUntilDue,
       'next_due_date': instance.nextDueDate?.toIso8601String(),

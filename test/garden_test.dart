@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:growmatch_mobile/config/theme.dart';
@@ -709,6 +710,149 @@ void main() {
 
       expect(bulkWateredZone, 'balcony');
       expect(find.text('Watered 1 plant in Balcony!'), findsOneWidget);
+    });
+
+    test('GardenRemindersResponse parses nested watering_reminder wrapper from backend', () {
+      final response = GardenRemindersResponse.fromJson({
+        'weather': {
+          'city': 'Jakarta',
+          'temperature': 33.2,
+          'humidity': 50.0,
+        },
+        'due_count': 1,
+        'reminders': [
+          {
+            'garden_plant_id': 7,
+            'plant_name': 'Monstera',
+            'watering_reminder': {
+              'status': 'due_today',
+              'days_until_due': 0,
+              'next_due_date': '2026-12-09T00:00:00Z',
+              'reason': 'Hot & dry — water sooner',
+            },
+          },
+          {
+            'garden_plant_id': 8,
+            'status': 'upcoming',
+            'days_until_due': 2,
+            'reason': 'Next watering in 2d',
+          },
+        ],
+      });
+
+      expect(response.weather?.city, 'Jakarta');
+      expect(response.dueCount, 1);
+      expect(response.reminders, hasLength(2));
+      expect(response.reminders.first.gardenPlantId, 7);
+      expect(response.reminders.first.status, 'due_today');
+      expect(response.reminders.first.isDueNow, isTrue);
+      expect(response.reminders.first.reason, 'Hot & dry — water sooner');
+      expect(response.reminders.last.gardenPlantId, 8);
+      expect(response.reminders.last.status, 'upcoming');
+      expect(response.reminders.last.daysUntilDue, 2);
+    });
+
+    testWidgets('GrowthJournalPage hides Before vs Latest card when only one photo exists', (
+      tester,
+    ) async {
+      final singlePhotoJson = {
+        ..._sampleCareActivityJson(id: 31, activityType: 'watering'),
+        'activity_date': DateTime(2026, 12, 8).toUtc().toIso8601String(),
+        'photo_url': 'https://example.com/only.jpg',
+        'notes': 'First photo logged',
+      };
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path.contains('/api/care-logs/growth/')) {
+            return http.Response(
+              jsonEncode({
+                'garden_plant_id': 1,
+                'plant_name': 'Terrace Alocasia',
+                'first_photo': singlePhotoJson,
+                'latest_photo': singlePhotoJson,
+                'entries': [singlePhotoJson],
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 404);
+        }),
+      );
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: GrowthJournalPage(gardenPlant: plant),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('BEFORE VS LATEST'), findsNothing);
+      expect(find.text('Timeline (1 photo)'), findsOneWidget);
+      expect(find.text('First photo logged'), findsOneWidget);
+    });
+
+    testWidgets('CareLogFormPage attaches growth photo and sends multipart POST', (
+      tester,
+    ) async {
+      // Valid 1x1 transparent PNG bytes so Image.memory decodes cleanly in widget tests.
+      final pngBytes = Uint8List.fromList(const [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+        0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+        0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+        0x42, 0x60, 0x82,
+      ]);
+
+      String? sentContentType;
+      String? sentBody;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/api/care-logs/')) {
+            sentContentType = request.headers['content-type'];
+            sentBody = latin1.decode(request.bodyBytes);
+            return http.Response(
+              jsonEncode({
+                ..._sampleCareActivityJson(id: 99, activityType: 'watering'),
+                'photo_url': 'https://example.com/media/care_logs/leaf.png',
+              }),
+              201,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: CareLogFormPage(
+            gardenPlants: [plant],
+            onPickPhoto: () async => (bytes: pngBytes, filename: 'leaf.png'),
+          ),
+        ),
+      );
+
+      final attachButton = find.text('Attach Photo');
+      await tester.ensureVisible(attachButton);
+      await tester.tap(attachButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('leaf.png'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+
+      await tester.tap(find.text('Save Log →'));
+      await tester.pumpAndSettle();
+
+      expect(sentContentType, contains('multipart/form-data'));
+      expect(sentBody, contains('name="photo"; filename="leaf.png"'));
     });
   });
 }

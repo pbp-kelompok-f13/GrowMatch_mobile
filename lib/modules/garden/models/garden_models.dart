@@ -100,14 +100,25 @@ class GardenWeatherInfo {
 @JsonSerializable(fieldRename: FieldRename.snake)
 class WateringReminder {
   const WateringReminder({
+    this.gardenPlantId,
     this.status = 'upcoming',
     this.daysUntilDue,
     this.nextDueDate,
     this.reason = '',
   });
 
-  factory WateringReminder.fromJson(Map<String, dynamic> json) =>
-      _$WateringReminderFromJson(json);
+  /// Mendukung format flat maupun wrapper nested `{"garden_plant_id": ..., "watering_reminder": {...}}`.
+  factory WateringReminder.fromJson(Map<String, dynamic> json) {
+    final nested = json['watering_reminder'];
+    if (nested is Map<String, dynamic>) {
+      final normalized = Map<String, dynamic>.from(nested);
+      normalized['garden_plant_id'] ??= json['garden_plant_id'];
+      return _$WateringReminderFromJson(normalized);
+    }
+    return _$WateringReminderFromJson(json);
+  }
+
+  final int? gardenPlantId;
 
   /// Nilai standar: `overdue`, `due_today`, `upcoming`, atau `weather_delayed`.
   final String status;
@@ -366,7 +377,10 @@ class GrowthJournalResponse {
   final CareActivity? latestPhoto;
   final List<CareActivity> entries;
 
-  bool get hasComparison => firstPhoto != null && latestPhoto != null;
+  bool get hasComparison =>
+      firstPhoto != null &&
+      latestPhoto != null &&
+      firstPhoto!.id != latestPhoto!.id;
 
   Map<String, dynamic> toJson() => _$GrowthJournalResponseToJson(this);
 }
