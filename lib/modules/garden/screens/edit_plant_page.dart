@@ -21,6 +21,7 @@ class _EditPlantPageState extends State<EditPlantPage> {
   late final TextEditingController _notesController;
   late int _wateringIntervalDays;
   late bool _isOutdoor;
+  late GardenZone _selectedZone;
 
   bool _isSaving = false;
   String? _error;
@@ -34,6 +35,7 @@ class _EditPlantPageState extends State<EditPlantPage> {
     _notesController = TextEditingController(text: widget.gardenPlant.notes);
     _wateringIntervalDays = widget.gardenPlant.wateringIntervalDays.clamp(1, 30);
     _isOutdoor = widget.gardenPlant.isOutdoor;
+    _selectedZone = widget.gardenPlant.zoneEnum;
   }
 
   @override
@@ -64,6 +66,7 @@ class _EditPlantPageState extends State<EditPlantPage> {
         notes: _notesController.text.trim(),
         wateringIntervalDays: _wateringIntervalDays,
         isOutdoor: _isOutdoor,
+        zone: _selectedZone.value,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -245,6 +248,30 @@ class _EditPlantPageState extends State<EditPlantPage> {
                             fontSize: 11,
                             color: GrowMatchColors.primary50,
                           ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Room / Zone',
+                          style: TextStyle(
+                            fontFamily: GrowMatchTheme.bodyFont,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: GrowMatchColors.primaryBase,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: GardenZone.values.map((zone) {
+                            final selected = _selectedZone == zone;
+                            return ChoiceChip(
+                              label: Text(zone.label),
+                              selected: selected,
+                              onSelected: (_) =>
+                                  setState(() => _selectedZone = zone),
+                            );
+                          }).toList(),
                         ),
                         const SizedBox(height: 18),
                         const Text(

@@ -642,5 +642,73 @@ void main() {
       expect(find.text('Timeline (2 photos)'), findsOneWidget);
       expect(find.text('Full lush canopy!'), findsOneWidget);
     });
+
+    testWidgets('MyGardenPage groups by zone and supports bulk Water All in Zone', (
+      tester,
+    ) async {
+      String? bulkWateredZone;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/api/my-garden/')) {
+            return http.Response(
+              jsonEncode([
+                {
+                  ..._sampleGardenPlantJson(id: 1, nickname: 'Balcony Monstera'),
+                  'zone': 'balcony',
+                  'zone_display': 'Balcony',
+                },
+                {
+                  ..._sampleGardenPlantJson(id: 2, nickname: 'Desk Pothos'),
+                  'zone': 'study_desk',
+                  'zone_display': 'Study Desk',
+                },
+              ]),
+              200,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/api/my-garden/water-zone/')) {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            bulkWateredZone = body['zone'] as String?;
+            return http.Response(
+              jsonEncode({
+                'zone': bulkWateredZone,
+                'watered_count': 1,
+                'activities': [
+                  _sampleCareActivityJson(
+                    id: 55,
+                    gardenPlantId: 1,
+                    activityType: 'watering',
+                  ),
+                ],
+              }),
+              201,
+            );
+          }
+          if (request.url.path.endsWith('/api/care-logs/')) {
+            return http.Response('[]', 200);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: const Scaffold(body: MyGardenPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('All Zones (2)'), findsOneWidget);
+      expect(find.text('Balcony (1)'), findsOneWidget);
+      expect(find.text('Water All in Balcony'), findsOneWidget);
+
+      await tester.tap(find.text('Water All in Balcony'));
+      await tester.pumpAndSettle();
+
+      expect(bulkWateredZone, 'balcony');
+      expect(find.text('Watered 1 plant in Balcony!'), findsOneWidget);
+    });
   });
 }

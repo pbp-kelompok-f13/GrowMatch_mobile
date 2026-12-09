@@ -480,9 +480,15 @@ class ApiClient {
 
   // My Garden & Care Log (PIC: Kaysan Salman Ali Kusumah)
 
-  Future<List<GardenPlant>> getGardenPlants({required String token}) async {
+  Future<List<GardenPlant>> getGardenPlants({
+    required String token,
+    String? zone,
+  }) async {
     final response = await _client.get(
-      ApiConfig.uri(ApiConfig.myGarden),
+      ApiConfig.uri(
+        ApiConfig.myGarden,
+        zone == null || zone.isEmpty ? null : {'zone': zone},
+      ),
       headers: _headers(token: token),
     );
     _ensureSuccess(response);
@@ -499,6 +505,7 @@ class ApiClient {
     String notes = '',
     int? wateringIntervalDays,
     bool? isOutdoor,
+    String? zone,
   }) async {
     final payload = <String, dynamic>{
       'plant_id': plantId,
@@ -506,6 +513,7 @@ class ApiClient {
       'notes': notes.trim(),
       'watering_interval_days': ?wateringIntervalDays,
       'is_outdoor': ?isOutdoor,
+      'zone': ?zone,
     };
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.myGarden),
@@ -524,12 +532,14 @@ class ApiClient {
     String? notes,
     int? wateringIntervalDays,
     bool? isOutdoor,
+    String? zone,
   }) async {
     final payload = <String, dynamic>{
       if (nickname != null) 'nickname': nickname.trim(),
       if (notes != null) 'notes': notes.trim(),
       'watering_interval_days': ?wateringIntervalDays,
       'is_outdoor': ?isOutdoor,
+      'zone': ?zone,
     };
 
     final response = await _client.patch(
@@ -540,6 +550,27 @@ class ApiClient {
     _ensureSuccess(response);
 
     return GardenPlant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Menyiram semua tanaman di satu zona secara massal (`POST /api/my-garden/water-zone/`).
+  Future<BulkWaterZoneResponse> bulkWaterZone({
+    required String token,
+    required String zone,
+    bool skipAlreadyWateredToday = false,
+  }) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.myGardenWaterZone),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode({
+        'zone': zone,
+        'skip_already_watered_today': skipAlreadyWateredToday,
+      }),
+    );
+    _ensureSuccess(response);
+
+    return BulkWaterZoneResponse.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
   }
 
   /// Mengambil ringkasan cuaca & pengingat penyiraman adaptif.

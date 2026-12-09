@@ -2,6 +2,49 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'garden_models.g.dart';
 
+/// Pilihan ruangan / zona penempatan tanaman di My Garden (sesuai `GardenPlant.Zone` di backend).
+enum GardenZone {
+  livingRoom('living_room', 'Living Room'),
+  balcony('balcony', 'Balcony'),
+  bedroom('bedroom', 'Bedroom'),
+  studyDesk('study_desk', 'Study Desk'),
+  terrace('terrace', 'Terrace'),
+  outdoor('outdoor', 'Outdoor Yard'),
+  other('other', 'Other');
+
+  const GardenZone(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static GardenZone fromValue(String raw) {
+    final normalized = raw.trim().toLowerCase();
+    for (final z in GardenZone.values) {
+      if (z.value == normalized) return z;
+    }
+    return GardenZone.livingRoom;
+  }
+}
+
+/// Respons endpoint `POST /api/my-garden/water-zone/`.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class BulkWaterZoneResponse {
+  const BulkWaterZoneResponse({
+    this.zone = '',
+    this.wateredCount = 0,
+    this.activities = const [],
+  });
+
+  factory BulkWaterZoneResponse.fromJson(Map<String, dynamic> json) =>
+      _$BulkWaterZoneResponseFromJson(json);
+
+  final String zone;
+  final int wateredCount;
+  final List<CareActivity> activities;
+
+  Map<String, dynamic> toJson() => _$BulkWaterZoneResponseToJson(this);
+}
+
 /// Jenis aktivitas perawatan tanaman (sesuai `CareActivity.ActivityType` di backend).
 enum CareActivityType {
   watering('watering', 'Watering'),
@@ -112,6 +155,8 @@ class GardenPlant {
     this.wateringIntervalDays = 3,
     this.isOutdoor = false,
     this.wateringReminder,
+    this.zone = 'living_room',
+    this.zoneDisplay = '',
   });
 
   /// Mendukung respons DRF flat (`plant_id`, `plant_name`, ...) maupun nested `plant: {...}`.
@@ -143,6 +188,13 @@ class GardenPlant {
   final int wateringIntervalDays;
   final bool isOutdoor;
   final WateringReminder? wateringReminder;
+  final String zone;
+  final String zoneDisplay;
+
+  GardenZone get zoneEnum => GardenZone.fromValue(zone);
+
+  String get displayZone =>
+      zoneDisplay.trim().isNotEmpty ? zoneDisplay.trim() : zoneEnum.label;
 
   bool get hasNickname => nickname.trim().isNotEmpty;
 
@@ -161,6 +213,8 @@ class GardenPlant {
     int? wateringIntervalDays,
     bool? isOutdoor,
     WateringReminder? wateringReminder,
+    String? zone,
+    String? zoneDisplay,
   }) {
     return GardenPlant(
       id: id ?? this.id,
@@ -174,6 +228,8 @@ class GardenPlant {
       wateringIntervalDays: wateringIntervalDays ?? this.wateringIntervalDays,
       isOutdoor: isOutdoor ?? this.isOutdoor,
       wateringReminder: wateringReminder ?? this.wateringReminder,
+      zone: zone ?? this.zone,
+      zoneDisplay: zoneDisplay ?? this.zoneDisplay,
     );
   }
 

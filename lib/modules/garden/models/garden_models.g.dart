@@ -6,6 +6,26 @@ part of 'garden_models.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+BulkWaterZoneResponse _$BulkWaterZoneResponseFromJson(
+  Map<String, dynamic> json,
+) => BulkWaterZoneResponse(
+  zone: json['zone'] as String? ?? '',
+  wateredCount: (json['watered_count'] as num?)?.toInt() ?? 0,
+  activities:
+      (json['activities'] as List<dynamic>?)
+          ?.map((e) => CareActivity.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
+);
+
+Map<String, dynamic> _$BulkWaterZoneResponseToJson(
+  BulkWaterZoneResponse instance,
+) => <String, dynamic>{
+  'zone': instance.zone,
+  'watered_count': instance.wateredCount,
+  'activities': instance.activities,
+};
+
 GardenWeatherInfo _$GardenWeatherInfoFromJson(Map<String, dynamic> json) =>
     GardenWeatherInfo(
       city: json['city'] as String? ?? '',
@@ -78,6 +98,8 @@ GardenPlant _$GardenPlantFromJson(Map<String, dynamic> json) => GardenPlant(
       : WateringReminder.fromJson(
           json['watering_reminder'] as Map<String, dynamic>,
         ),
+  zone: json['zone'] as String? ?? 'living_room',
+  zoneDisplay: json['zone_display'] as String? ?? '',
 );
 
 Map<String, dynamic> _$GardenPlantToJson(GardenPlant instance) =>
@@ -93,6 +115,8 @@ Map<String, dynamic> _$GardenPlantToJson(GardenPlant instance) =>
       'watering_interval_days': instance.wateringIntervalDays,
       'is_outdoor': instance.isOutdoor,
       'watering_reminder': instance.wateringReminder,
+      'zone': instance.zone,
+      'zone_display': instance.zoneDisplay,
     };
 
 CareActivity _$CareActivityFromJson(Map<String, dynamic> json) => CareActivity(
