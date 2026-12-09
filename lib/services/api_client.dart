@@ -326,20 +326,6 @@ class ApiClient {
     _ensureSuccess(response);
   }
 
-  // My Garden (PIC: Kaysan Salman Ali Kusumah)
-
-  /// Adds a catalog plant to the signed-in user's garden.
-  ///
-  /// Expects POST /api/my-garden/ with {"plant": "<uuid>"}.
-  Future<void> addToGarden(String plantId, {required String token}) async {
-    final response = await _client.post(
-      ApiConfig.uri(ApiConfig.myGarden),
-      headers: _headers(token: token, json: true),
-      body: jsonEncode({'plant': plantId}),
-    );
-    _ensureSuccess(response);
-  }
-
   // Plant Reviews (PIC: Leow Vincent Vintizel)
 
   Future<List<Review>> getReviews(String plantId) async {
