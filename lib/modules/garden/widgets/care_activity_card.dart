@@ -113,6 +113,27 @@ class CareActivityCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (activity.hasPhoto) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Image.network(
+                        activity.photoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: GrowMatchColors.secondary10,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.photo_outlined,
+                            color: GrowMatchColors.primary40,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   children: [

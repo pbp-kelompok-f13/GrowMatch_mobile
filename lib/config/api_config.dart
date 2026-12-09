@@ -62,6 +62,8 @@ class ApiConfig {
   static const String myGardenReminders = '/api/my-garden/reminders/';
   static const String careLogs = '/api/care-logs/';
   static String careLogDetail(Object id) => '/api/care-logs/$id/';
+  static String careLogGrowth(Object gardenPlantId) =>
+      '/api/care-logs/growth/$gardenPlantId/';
 
   // Plant Reviews (PIC: Leow Vincent Vintizel)
   static String plantReviews(Object plantId) => '/reviews/api/plants/$plantId/';

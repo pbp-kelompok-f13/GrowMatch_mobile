@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -590,7 +591,32 @@ class ApiClient {
     required String activityType,
     required DateTime activityDate,
     String notes = '',
+    Uint8List? photoBytes,
+    String? photoFilename,
   }) async {
+    if (photoBytes != null && photoBytes.isNotEmpty) {
+      final request = http.MultipartRequest(
+        'POST',
+        ApiConfig.uri(ApiConfig.careLogs),
+      )
+        ..headers.addAll(_headers(token: token))
+        ..fields['garden_plant'] = gardenPlantId.toString()
+        ..fields['activity_type'] = activityType
+        ..fields['activity_date'] = activityDate.toUtc().toIso8601String()
+        ..fields['notes'] = notes.trim()
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'photo',
+            photoBytes,
+            filename: photoFilename ?? 'growth_photo.jpg',
+          ),
+        );
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      _ensureSuccess(response);
+      return CareActivity.fromJson(_decode(response) as Map<String, dynamic>);
+    }
+
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.careLogs),
       headers: _headers(token: token, json: true),
@@ -604,6 +630,22 @@ class ApiClient {
     _ensureSuccess(response);
 
     return CareActivity.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Mengambil galeri pertumbuhan foto (Before–After) untuk satu tanaman.
+  Future<GrowthJournalResponse> getGrowthJournal(
+    int gardenPlantId, {
+    required String token,
+  }) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.careLogGrowth(gardenPlantId)),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    return GrowthJournalResponse.fromJson(
+      _decode(response) as Map<String, dynamic>,
+    );
   }
 
   Future<CareActivity> updateCareLog(

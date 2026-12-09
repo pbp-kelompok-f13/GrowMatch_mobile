@@ -191,6 +191,7 @@ class CareActivity {
     this.activityTypeDisplay = '',
     required this.activityDate,
     this.notes = '',
+    this.photoUrl = '',
     this.createdAt,
   });
 
@@ -212,6 +213,9 @@ class CareActivity {
     }
     normalized['garden_plant_id'] ??= 0;
     normalized['garden_plant_name'] ??= '';
+    final rawPhotoUrl = normalized['photo_url']?.toString().trim() ?? '';
+    final rawPhoto = normalized['photo']?.toString().trim() ?? '';
+    normalized['photo_url'] = rawPhotoUrl.isNotEmpty ? rawPhotoUrl : rawPhoto;
     return _$CareActivityFromJson(normalized);
   }
 
@@ -222,7 +226,10 @@ class CareActivity {
   final String activityTypeDisplay;
   final DateTime activityDate;
   final String notes;
+  final String photoUrl;
   final DateTime? createdAt;
+
+  bool get hasPhoto => photoUrl.trim().isNotEmpty;
 
   CareActivityType get typeEnum => CareActivityType.fromValue(activityType);
 
@@ -244,6 +251,7 @@ class CareActivity {
     String? activityTypeDisplay,
     DateTime? activityDate,
     String? notes,
+    String? photoUrl,
     DateTime? createdAt,
   }) {
     return CareActivity(
@@ -254,9 +262,55 @@ class CareActivity {
       activityTypeDisplay: activityTypeDisplay ?? this.activityTypeDisplay,
       activityDate: activityDate ?? this.activityDate,
       notes: notes ?? this.notes,
+      photoUrl: photoUrl ?? this.photoUrl,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 
   Map<String, dynamic> toJson() => _$CareActivityToJson(this);
+}
+
+/// Respons endpoint `GET /api/care-logs/growth/<garden_plant_id>/`.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class GrowthJournalResponse {
+  const GrowthJournalResponse({
+    required this.gardenPlantId,
+    this.plantName = '',
+    this.firstPhoto,
+    this.latestPhoto,
+    this.entries = const [],
+  });
+
+  factory GrowthJournalResponse.fromJson(Map<String, dynamic> json) =>
+      _$GrowthJournalResponseFromJson(json);
+
+  /// Fallback lokal dari daftar `CareActivity` yang sudah memiliki foto.
+  factory GrowthJournalResponse.fromActivities({
+    required GardenPlant plant,
+    required List<CareActivity> activities,
+  }) {
+    final withPhotos =
+        activities
+            .where((a) => a.gardenPlantId == plant.id && a.hasPhoto)
+            .toList()
+          ..sort((a, b) => a.activityDate.compareTo(b.activityDate));
+
+    return GrowthJournalResponse(
+      gardenPlantId: plant.id,
+      plantName: plant.displayName,
+      firstPhoto: withPhotos.isNotEmpty ? withPhotos.first : null,
+      latestPhoto: withPhotos.length >= 2 ? withPhotos.last : null,
+      entries: withPhotos.reversed.toList(),
+    );
+  }
+
+  final int gardenPlantId;
+  final String plantName;
+  final CareActivity? firstPhoto;
+  final CareActivity? latestPhoto;
+  final List<CareActivity> entries;
+
+  bool get hasComparison => firstPhoto != null && latestPhoto != null;
+
+  Map<String, dynamic> toJson() => _$GrowthJournalResponseToJson(this);
 }

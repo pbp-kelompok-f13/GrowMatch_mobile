@@ -103,6 +103,7 @@ CareActivity _$CareActivityFromJson(Map<String, dynamic> json) => CareActivity(
   activityTypeDisplay: json['activity_type_display'] as String? ?? '',
   activityDate: DateTime.parse(json['activity_date'] as String),
   notes: json['notes'] as String? ?? '',
+  photoUrl: json['photo_url'] as String? ?? '',
   createdAt: json['created_at'] == null
       ? null
       : DateTime.parse(json['created_at'] as String),
@@ -117,5 +118,34 @@ Map<String, dynamic> _$CareActivityToJson(CareActivity instance) =>
       'activity_type_display': instance.activityTypeDisplay,
       'activity_date': instance.activityDate.toIso8601String(),
       'notes': instance.notes,
+      'photo_url': instance.photoUrl,
       'created_at': instance.createdAt?.toIso8601String(),
     };
+
+GrowthJournalResponse _$GrowthJournalResponseFromJson(
+  Map<String, dynamic> json,
+) => GrowthJournalResponse(
+  gardenPlantId: (json['garden_plant_id'] as num).toInt(),
+  plantName: json['plant_name'] as String? ?? '',
+  firstPhoto: json['first_photo'] == null
+      ? null
+      : CareActivity.fromJson(json['first_photo'] as Map<String, dynamic>),
+  latestPhoto: json['latest_photo'] == null
+      ? null
+      : CareActivity.fromJson(json['latest_photo'] as Map<String, dynamic>),
+  entries:
+      (json['entries'] as List<dynamic>?)
+          ?.map((e) => CareActivity.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
+);
+
+Map<String, dynamic> _$GrowthJournalResponseToJson(
+  GrowthJournalResponse instance,
+) => <String, dynamic>{
+  'garden_plant_id': instance.gardenPlantId,
+  'plant_name': instance.plantName,
+  'first_photo': instance.firstPhoto,
+  'latest_photo': instance.latestPhoto,
+  'entries': instance.entries,
+};

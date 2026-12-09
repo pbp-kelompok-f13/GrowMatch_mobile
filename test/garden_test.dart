@@ -8,6 +8,7 @@ import 'package:growmatch_mobile/modules/garden/screens/care_log_form_page.dart'
 import 'package:growmatch_mobile/modules/garden/screens/care_log_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/edit_plant_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/garden_plant_detail_page.dart';
+import 'package:growmatch_mobile/modules/garden/screens/growth_journal_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/my_garden_page.dart';
 import 'package:growmatch_mobile/modules/garden/widgets/add_plant_sheet.dart';
 import 'package:growmatch_mobile/modules/garden/widgets/garden_weather_banner.dart';
@@ -602,6 +603,44 @@ void main() {
 
       expect(find.text('Jakarta · 34°C · 50% RH'), findsOneWidget);
       expect(find.text('2 plants need watering today'), findsOneWidget);
+    });
+
+    testWidgets('GrowthJournalPage renders Before vs Latest comparison from photo logs', (
+      tester,
+    ) async {
+      final api = ApiClient(
+        client: MockClient((_) async => http.Response('{}', 404)),
+      );
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+      final earlier = CareActivity.fromJson({
+        ..._sampleCareActivityJson(id: 21, activityType: 'watering'),
+        'activity_date': DateTime(2026, 11, 10).toUtc().toIso8601String(),
+        'photo_url': 'https://example.com/before.jpg',
+        'notes': 'First leaf unfurling',
+      });
+      final latest = CareActivity.fromJson({
+        ..._sampleCareActivityJson(id: 22, activityType: 'fertilizing'),
+        'activity_date': DateTime(2026, 12, 8).toUtc().toIso8601String(),
+        'photo_url': 'https://example.com/latest.jpg',
+        'notes': 'Full lush canopy!',
+      });
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: GrowthJournalPage(
+            gardenPlant: plant,
+            initialActivities: [latest, earlier],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('BEFORE VS LATEST'), findsOneWidget);
+      expect(find.text('Before'), findsOneWidget);
+      expect(find.text('Latest'), findsOneWidget);
+      expect(find.text('Timeline (2 photos)'), findsOneWidget);
+      expect(find.text('Full lush canopy!'), findsOneWidget);
     });
   });
 }
