@@ -180,3 +180,4 @@ flutter run -d web-server --web-port 8080 --web-hostname localhost --dart-define
 - **Desain Figma:** (https://www.figma.com/design/QhkjJXSy9hQMjMsmLPqnjj/GrowMatch?node-id=4004-3&t=QkT7KyLLpikKZoTs-1)
 - **Situs Web:** (https://muhammad-nararya51-growmatch.pws.cs.ui.ac.id/)
 - **Repository Mobile:** (https://github.com/pbp-kelompok-f13/GrowMatch_mobile)
+- **Video Promosi:** (https://youtu.be/E_yzxnc1T-Q)
