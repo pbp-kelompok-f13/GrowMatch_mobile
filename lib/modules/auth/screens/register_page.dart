@@ -41,10 +41,6 @@ class _RegisterPageState extends State<RegisterPage> {
       _confirmPassword.text.isNotEmpty &&
       _password.text == _confirmPassword.text;
 
-  bool get _passwordsDoNotMatch =>
-      _confirmPassword.text.isNotEmpty &&
-      _password.text != _confirmPassword.text;
-
   // This is a UX estimate, not Django's password validation result.
   int get _passwordStrength {
     final password = _password.text;

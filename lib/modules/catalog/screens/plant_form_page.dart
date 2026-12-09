@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../config/theme.dart';
 import '../../../services/api_client.dart';
@@ -44,6 +47,8 @@ class _PlantFormPageState extends State<PlantFormPage> {
 
   String? _nameError;
   bool _saving = false;
+  XFile? _selectedImage;
+  final ImagePicker _imagePicker = ImagePicker();
 
   PlantFilterOptions _catalogOptions = const PlantFilterOptions();
 
@@ -81,6 +86,32 @@ class _PlantFormPageState extends State<PlantFormPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _pickImage() async {
+    try {
+      final image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (image != null && mounted) {
+        final filename = image.name.toLowerCase();
+        if (!filename.endsWith('.jpg') &&
+            !filename.endsWith('.jpeg') &&
+            !filename.endsWith('.png')) {
+          _toast('Please choose a JPG or PNG photo.');
+          return;
+        }
+        final bytes = await image.readAsBytes();
+        if (bytes.length > 5 * 1024 * 1024) {
+          _toast('Photo must be 5 MB or smaller.');
+          return;
+        }
+        setState(() => _selectedImage = image);
+      }
+    } on Exception {
+      if (mounted) _toast('Could not open the photo gallery.');
+    }
+  }
+
   Future<void> _save() async {
     setState(() => _nameError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -111,8 +142,8 @@ class _PlantFormPageState extends State<PlantFormPage> {
     final api = context.read<ApiClient>();
     try {
       final saved = _isEdit
-          ? await api.updatePlant(widget.plant!.id, draft, token: token)
-          : await api.createPlant(draft, token: token);
+          ? await api.updatePlant(widget.plant!.id, draft, token: token, image: _selectedImage)
+          : await api.createPlant(draft, token: token, image: _selectedImage);
       if (!mounted) return;
       _toast(
         _isEdit
@@ -174,6 +205,8 @@ class _PlantFormPageState extends State<PlantFormPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _SectionTitle(number: '01', title: 'Plant profile'),
+                    _label('Plant photo'),
+                    _buildImagePicker(),
                     _label('Common name *'),
                     TextFormField(
                       controller: _name,
@@ -267,6 +300,60 @@ class _PlantFormPageState extends State<PlantFormPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildImagePicker() {
+    final existingUrl = widget.plant?.imageUrl ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: SizedBox(
+            width: double.infinity,
+            height: 190,
+            child: _selectedImage != null
+                ? FutureBuilder<Uint8List>(
+                    future: _selectedImage!.readAsBytes(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasData) {
+                        return Image.memory(
+                          snapshot.data!,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                        );
+                      }
+                      return const ColoredBox(
+                        color: CatalogColors.panel,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    },
+                  )
+                : existingUrl.isNotEmpty
+                    ? PlantImage(url: existingUrl)
+                    : const ColoredBox(
+                        color: CatalogColors.panel,
+                        child: Center(
+                          child: Icon(Icons.add_photo_alternate_outlined, size: 42),
+                        ),
+                      ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _saving ? null : _pickImage,
+          icon: const Icon(Icons.photo_library_outlined),
+          label: Text(_selectedImage != null || existingUrl.isNotEmpty
+              ? 'Change photo'
+              : 'Choose photo'),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'JPG or PNG · Maximum 5 MB',
+          style: CatalogText.body(12, color: GrowMatchColors.ink),
+        ),
+      ],
     );
   }
 
