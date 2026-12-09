@@ -58,9 +58,9 @@ class _PlantDetailPageState extends State<PlantDetailPage> {
     setState(() => _addingToGarden = true);
 
     try {
-      await context.read<ApiClient>().addToGarden(
-        _plant.id,
+      await context.read<ApiClient>().addGardenPlant(
         token: token,
+        plantId: _plant.id,
       );
 
       if (mounted) {
