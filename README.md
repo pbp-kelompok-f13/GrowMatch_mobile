@@ -25,8 +25,7 @@ Melalui aplikasi mobile, pengguna juga dapat menjelajahi katalog tanaman, mengel
 |---|---|---|
 | Aisyah Zayyana Hanifah | 2506609132 | Plant Catalog |
 | Muhammad Nararya Ardhana | 2506657094 | Profile Page & Authentication |
-| Deodatus Kevin Sihaloho | 2506590920 | Plant Recommendation |
-| Kaysan Salman Ali Kusumah | 2506540670 | My Garden & Care Log |
+| Deodatus Kevin Sihaloho | 2506590920 | Plant Recommendation, My Garden & Care Log |
 | Leow Vincent Vintizel | 2506611856 | Homepage & Plant Review |
 
 ## Modul dan Pembagian Kerja
@@ -107,22 +106,52 @@ Dokumentasi: [Open-Meteo Weather API](https://open-meteo.com/en/docs)
 ## Struktur Proyek
 
 ```text
-lib/
-├── main.dart
-├── config/
-│   ├── api_config.dart
-│   ├── routes.dart
-│   └── theme.dart
-├── modules/
-│   ├── auth/
-│   ├── catalog/
-│   ├── garden/
-│   ├── home/
-│   ├── recommendation/
-│   └── reviews/
-└── widgets/
-    ├── app_shell.dart
-    └── growmatch_drawer.dart
+GrowMatch_mobile/
+├── android/
+├── assets/
+├── ios/
+├── lib/
+│   ├── main.dart
+│   ├── config/
+│   │   ├── api_config.dart
+│   │   ├── routes.dart
+│   │   └── theme.dart
+│   ├── services/
+│   │   ├── api_client.dart
+│   │   └── auth_state.dart
+│   ├── modules/
+│   │   ├── auth/
+│   │   │   └── screens/
+│   │   ├── catalog/
+│   │   │   ├── models/
+│   │   │   ├── screens/
+│   │   │   └── widgets/
+│   │   ├── garden/
+│   │   │   ├── models/
+│   │   │   ├── screens/
+│   │   │   └── widgets/
+│   │   ├── home/
+│   │   │   └── screens/
+│   │   ├── recommendation/
+│   │   │   ├── models/
+│   │   │   ├── screens/
+│   │   │   └── widgets/
+│   │   └── reviews/
+│   │       ├── actions/
+│   │       ├── models/
+│   │       └── widgets/
+│   └── widgets/
+│       ├── app_shell.dart
+│       ├── auth_guard.dart
+│       └── growmatch_drawer.dart
+├── test/
+├── web/
+├── linux/
+├── macos/
+├── windows/
+├── pubspec.yaml
+├── pubspec.lock
+└── README.md
 ```
 
 ## Cara Menjalankan Aplikasi
