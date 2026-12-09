@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:growmatch_mobile/config/theme.dart';
@@ -790,6 +791,68 @@ void main() {
       expect(find.text('BEFORE VS LATEST'), findsNothing);
       expect(find.text('Timeline (1 photo)'), findsOneWidget);
       expect(find.text('First photo logged'), findsOneWidget);
+    });
+
+    testWidgets('CareLogFormPage attaches growth photo and sends multipart POST', (
+      tester,
+    ) async {
+      // Valid 1x1 transparent PNG bytes so Image.memory decodes cleanly in widget tests.
+      final pngBytes = Uint8List.fromList(const [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+        0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+        0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+        0x42, 0x60, 0x82,
+      ]);
+
+      String? sentContentType;
+      String? sentBody;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/api/care-logs/')) {
+            sentContentType = request.headers['content-type'];
+            sentBody = latin1.decode(request.bodyBytes);
+            return http.Response(
+              jsonEncode({
+                ..._sampleCareActivityJson(id: 99, activityType: 'watering'),
+                'photo_url': 'https://example.com/media/care_logs/leaf.png',
+              }),
+              201,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: CareLogFormPage(
+            gardenPlants: [plant],
+            onPickPhoto: () async => (bytes: pngBytes, filename: 'leaf.png'),
+          ),
+        ),
+      );
+
+      final attachButton = find.text('Attach Photo');
+      await tester.ensureVisible(attachButton);
+      await tester.tap(attachButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('leaf.png'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+
+      await tester.tap(find.text('Save Log →'));
+      await tester.pumpAndSettle();
+
+      expect(sentContentType, contains('multipart/form-data'));
+      expect(sentBody, contains('name="photo"; filename="leaf.png"'));
     });
   });
 }

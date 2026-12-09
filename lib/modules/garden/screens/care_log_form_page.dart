@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +11,9 @@ import '../models/garden_models.dart';
 import '../widgets/care_activity_card.dart';
 import '../widgets/garden_empty_state.dart';
 
+typedef PickCarePhotoCallback =
+    Future<({Uint8List bytes, String filename})?> Function();
+
 /// Layar tambah & edit catatan perawatan (`03 - Log Plant Care` & `05 - Edit Care Log`).
 class CareLogFormPage extends StatefulWidget {
   const CareLogFormPage({
@@ -15,6 +21,7 @@ class CareLogFormPage extends StatefulWidget {
     this.existingActivity,
     this.initialGardenPlantId,
     this.onExploreCatalog,
+    this.onPickPhoto,
     super.key,
   });
 
@@ -22,6 +29,7 @@ class CareLogFormPage extends StatefulWidget {
   final CareActivity? existingActivity;
   final int? initialGardenPlantId;
   final VoidCallback? onExploreCatalog;
+  final PickCarePhotoCallback? onPickPhoto;
 
   bool get isEditing => existingActivity != null;
 
@@ -36,6 +44,9 @@ class _CareLogFormPageState extends State<CareLogFormPage> {
   late final TextEditingController _notesController;
 
   bool _isSaving = false;
+  bool _isPickingPhoto = false;
+  Uint8List? _photoBytes;
+  String? _photoFilename;
   String? _error;
 
   @override
@@ -98,6 +109,53 @@ class _CareLogFormPageState extends State<CareLogFormPage> {
     });
   }
 
+  Future<void> _pickPhoto() async {
+    if (_isPickingPhoto || _isSaving) return;
+    setState(() {
+      _isPickingPhoto = true;
+      _error = null;
+    });
+    try {
+      if (widget.onPickPhoto != null) {
+        final result = await widget.onPickPhoto!();
+        if (!mounted || result == null) return;
+        setState(() {
+          _photoBytes = result.bytes;
+          _photoFilename = result.filename;
+        });
+        return;
+      }
+
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _photoBytes = bytes;
+        _photoFilename = picked.name.isNotEmpty ? picked.name : 'growth_photo.jpg';
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _error = 'Unable to pick photo. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingPhoto = false);
+      }
+    }
+  }
+
+  void _clearPhoto() {
+    setState(() {
+      _photoBytes = null;
+      _photoFilename = null;
+    });
+  }
+
   Future<void> _saveLog() async {
     if (_isSaving) return;
     if (_selectedPlantId == null) {
@@ -135,6 +193,8 @@ class _CareLogFormPageState extends State<CareLogFormPage> {
           activityType: _selectedType.value,
           activityDate: _selectedDateTime,
           notes: _notesController.text.trim(),
+          photoBytes: _photoBytes,
+          photoFilename: _photoFilename,
         );
       }
       if (!mounted) return;
@@ -459,6 +519,98 @@ class _CareLogFormPageState extends State<CareLogFormPage> {
               color: GrowMatchColors.primary50,
             ),
           ),
+          if (!widget.isEditing) ...[
+            const SizedBox(height: 18),
+            const Text(
+              'Growth Photo (Optional)',
+              style: TextStyle(
+                fontFamily: GrowMatchTheme.bodyFont,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: GrowMatchColors.primaryBase,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_photoBytes == null)
+              OutlinedButton.icon(
+                onPressed: (_isPickingPhoto || _isSaving) ? null : _pickPhoto,
+                icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                label: Text(_isPickingPhoto ? 'Opening gallery...' : 'Attach Photo'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: GrowMatchColors.primaryBase,
+                  side: const BorderSide(color: GrowMatchColors.primary30),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+              )
+            else
+              Container(
+                decoration: BoxDecoration(
+                  color: GrowMatchColors.primary10,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: GrowMatchColors.primary20),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Image.memory(
+                      _photoBytes!,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.photo_outlined,
+                            size: 16,
+                            color: GrowMatchColors.primary50,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _photoFilename ?? 'growth_photo.jpg',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: GrowMatchTheme.bodyFont,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: GrowMatchColors.primaryBase,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _isSaving ? null : _clearPhoto,
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            label: const Text('Remove'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: GrowMatchColors.accent80,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: const Size(0, 32),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            const Text(
+              'Attach a photo to track plant progress in your Growth Journal.',
+              style: TextStyle(
+                fontFamily: GrowMatchTheme.bodyFont,
+                fontSize: 11,
+                color: GrowMatchColors.primary50,
+              ),
+            ),
+          ],
         ],
       ),
     );
