@@ -121,11 +121,6 @@ class GrowMatchDrawer extends StatelessWidget {
               label: 'Care Log',
               onTap: () => _navigateRoute(context, AppRoutes.careLog),
             ),
-            _DrawerItem(
-              icon: Icons.rate_review_outlined,
-              label: 'Plant Reviews',
-              onTap: () => _navigateRoute(context, AppRoutes.reviews),
-            ),
 
             const Divider(indent: 16, endIndent: 16),
 
