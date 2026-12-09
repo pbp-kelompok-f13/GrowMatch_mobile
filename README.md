@@ -50,7 +50,7 @@ Setiap anggota bertanggung jawab mengembangkan modul yang telah ditentukan.
    Modul ini memberikan rekomendasi tanaman berdasarkan kondisi lingkungan dan kemampuan perawatan pengguna. Proses rekomendasi mempertimbangkan lokasi tempat tinggal, jenis ruang, frekuensi penyiraman, serta pengalaman berkebun. Informasi tanaman dan kondisi cuaca didukung oleh Perenual API dan Open-Meteo Weather API.
 
 5. **My Garden & Care Log**  
-   *PIC: Kaysan Salman Ali Kusumah*  
+   *PIC: Deodatus Kevin Sihaloho*  
    Modul ini memungkinkan pengguna mengelola koleksi tanaman pribadi dan mencatat aktivitas perawatan. Aktivitas yang dapat dicatat meliputi penyiraman, pemupukan, dan pemangkasan. Catatan tersebut membantu pengguna memantau aktivitas perawatan tanaman yang dimiliki.
 
 6. **Plant Review**  
@@ -181,3 +181,19 @@ flutter run -d web-server --web-port 8080 --web-hostname localhost --dart-define
 - **Situs Web:** (https://muhammad-nararya51-growmatch.pws.cs.ui.ac.id/)
 - **Repository Mobile:** (https://github.com/pbp-kelompok-f13/GrowMatch_mobile)
 - **Video Promosi:** (https://youtu.be/E_yzxnc1T-Q)
+- **APK:** (https://github.com/pbp-kelompok-f13/GrowMatch_mobile/releases/tag/v1.0.1)
+
+## AI Disclosure
+
+### 1. Plant Catalog - Aisyah Zayyana
+
+**Cakupan dan strategi prompt.** AI yang digunakan adalah ChatGPT. AI digunakan sebagai alat bantu selama pengembangan modul Plant Catalog, terutama untuk memahami kode, memberikan saran implementasi, dan membantu menyelesaikan error. Prompt diberikan secara bertahap dengan menyertakan potongan kode, kebutuhan fitur, serta pesan error yang ditemukan.
+
+AI membantu pada:
+- Penyesuaian tampilan halaman Plant Catalog dan detail tanaman.
+- Integrasi API untuk mengambil data tanaman dari backend.
+- Implementasi dan penyesuaian fitur pengelolaan data tanaman, termasuk unggah gambar.
+- Debugging dan perbaikan error selama pengembangan aplikasi.
+- (Proses Release) Bantuan konfigurasi Android dan proses build APK melalui GitHub Actions.
+
+**Pengkritisan dan verifikasi.** Saran AI diperiksa dan disesuaikan kembali dengan struktur project serta kebutuhan modul. Implementasi juga diuji melalui aplikasi dan proses build untuk memastikan fitur berjalan sesuai harapan. Saya tetap bertanggung jawab untuk memahami dan memeriksa kode yang digunakan.
