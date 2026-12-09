@@ -25,6 +25,78 @@ enum CareActivityType {
   }
 }
 
+/// Informasi cuaca lokal dari Open-Meteo untuk pengingat penyiraman adaptif.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class GardenWeatherInfo {
+  const GardenWeatherInfo({
+    this.city = '',
+    this.temperature,
+    this.humidity,
+  });
+
+  factory GardenWeatherInfo.fromJson(Map<String, dynamic> json) =>
+      _$GardenWeatherInfoFromJson(json);
+
+  final String city;
+  final double? temperature;
+  final double? humidity;
+
+  bool get hasTelemetry => temperature != null || humidity != null;
+
+  bool get isHotAndDry =>
+      temperature != null &&
+      temperature! >= 32.0 &&
+      (humidity == null || humidity! <= 55.0);
+
+  bool get isHumidOrRainy => humidity != null && humidity! >= 85.0;
+
+  Map<String, dynamic> toJson() => _$GardenWeatherInfoToJson(this);
+}
+
+/// Detail jadwal penyiraman adaptif untuk satu tanaman dari backend.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class WateringReminder {
+  const WateringReminder({
+    this.status = 'upcoming',
+    this.daysUntilDue,
+    this.nextDueDate,
+    this.reason = '',
+  });
+
+  factory WateringReminder.fromJson(Map<String, dynamic> json) =>
+      _$WateringReminderFromJson(json);
+
+  /// Nilai standar: `overdue`, `due_today`, `upcoming`, atau `weather_delayed`.
+  final String status;
+  final int? daysUntilDue;
+  final DateTime? nextDueDate;
+  final String reason;
+
+  bool get isDueNow => status == 'overdue' || status == 'due_today';
+  bool get isWeatherDelayed => status == 'weather_delayed';
+
+  Map<String, dynamic> toJson() => _$WateringReminderToJson(this);
+}
+
+/// Respons endpoint `GET /api/my-garden/reminders/`.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class GardenRemindersResponse {
+  const GardenRemindersResponse({
+    this.weather,
+    this.dueCount = 0,
+    this.reminders = const [],
+  });
+
+  factory GardenRemindersResponse.fromJson(Map<String, dynamic> json) =>
+      _$GardenRemindersResponseFromJson(json);
+
+  final GardenWeatherInfo? weather;
+  final int dueCount;
+  final List<WateringReminder> reminders;
+
+  Map<String, dynamic> toJson() => _$GardenRemindersResponseToJson(this);
+}
+
 /// Model tanaman pribadi pengguna dari endpoint `/api/my-garden/`.
 @JsonSerializable(fieldRename: FieldRename.snake)
 class GardenPlant {
@@ -37,6 +109,9 @@ class GardenPlant {
     this.nickname = '',
     this.notes = '',
     this.dateAdded,
+    this.wateringIntervalDays = 3,
+    this.isOutdoor = false,
+    this.wateringReminder,
   });
 
   /// Mendukung respons DRF flat (`plant_id`, `plant_name`, ...) maupun nested `plant: {...}`.
@@ -65,6 +140,9 @@ class GardenPlant {
   final String nickname;
   final String notes;
   final DateTime? dateAdded;
+  final int wateringIntervalDays;
+  final bool isOutdoor;
+  final WateringReminder? wateringReminder;
 
   bool get hasNickname => nickname.trim().isNotEmpty;
 
@@ -80,6 +158,9 @@ class GardenPlant {
     String? nickname,
     String? notes,
     DateTime? dateAdded,
+    int? wateringIntervalDays,
+    bool? isOutdoor,
+    WateringReminder? wateringReminder,
   }) {
     return GardenPlant(
       id: id ?? this.id,
@@ -90,6 +171,9 @@ class GardenPlant {
       nickname: nickname ?? this.nickname,
       notes: notes ?? this.notes,
       dateAdded: dateAdded ?? this.dateAdded,
+      wateringIntervalDays: wateringIntervalDays ?? this.wateringIntervalDays,
+      isOutdoor: isOutdoor ?? this.isOutdoor,
+      wateringReminder: wateringReminder ?? this.wateringReminder,
     );
   }
 

@@ -13,6 +13,7 @@ import '../widgets/garden_empty_state.dart';
 import '../widgets/garden_hero_header.dart';
 import '../widgets/garden_plant_card.dart';
 import '../widgets/garden_summary_strip.dart';
+import '../widgets/garden_weather_banner.dart';
 import 'care_log_form_page.dart';
 import 'edit_plant_page.dart';
 import 'garden_plant_detail_page.dart';
@@ -36,6 +37,7 @@ class _MyGardenPageState extends State<MyGardenPage> {
   late int _activeTab;
   List<GardenPlant> _plants = const [];
   List<CareActivity> _activities = const [];
+  GardenWeatherInfo? _weather;
 
   int? _filterPlantId;
   CareActivityType? _filterType;
@@ -60,6 +62,7 @@ class _MyGardenPageState extends State<MyGardenPage> {
       if (token == null) {
         _plants = const [];
         _activities = const [];
+        _weather = null;
         _error = null;
         _isLoading = false;
       } else {
@@ -85,10 +88,18 @@ class _MyGardenPageState extends State<MyGardenPage> {
         api.getGardenPlants(token: token),
         api.getCareLogs(token: token),
       ]);
+      GardenWeatherInfo? weather;
+      try {
+        final reminders = await api.getGardenReminders(token: token);
+        weather = reminders.weather;
+      } on Object {
+        // Endpoint optional on older backends; keep local fallback.
+      }
       if (!mounted) return;
       setState(() {
         _plants = results[0] as List<GardenPlant>;
         _activities = results[1] as List<CareActivity>;
+        _weather = weather;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -340,14 +351,30 @@ class _MyGardenPageState extends State<MyGardenPage> {
                 plantCount: _plants.length,
                 needsWaterCount: _plants
                     .where(
-                      (p) => GardenPlantCareStatus.fromActivities(
-                        gardenPlantId: p.id,
+                      (p) => GardenPlantCareStatus.fromPlantAndActivities(
+                        plant: p,
                         activities: _activities,
+                        weather: _weather,
                       ).needsWatering,
                     )
                     .length,
                 recentLogsCount: _countRecentLogs(),
               ),
+              if (_weather != null && _weather!.hasTelemetry) ...[
+                const SizedBox(height: 12),
+                GardenWeatherBanner(
+                  weather: _weather,
+                  dueCount: _plants
+                      .where(
+                        (p) => GardenPlantCareStatus.fromPlantAndActivities(
+                          plant: p,
+                          activities: _activities,
+                          weather: _weather,
+                        ).needsWatering,
+                      )
+                      .length,
+                ),
+              ],
             ],
             const SizedBox(height: 20),
             if (!isLoggedIn)
@@ -402,9 +429,10 @@ class _MyGardenPageState extends State<MyGardenPage> {
               padding: const EdgeInsets.only(bottom: 12),
               child: GardenPlantCard(
                 gardenPlant: plant,
-                careStatus: GardenPlantCareStatus.fromActivities(
-                  gardenPlantId: plant.id,
+                careStatus: GardenPlantCareStatus.fromPlantAndActivities(
+                  plant: plant,
                   activities: _activities,
+                  weather: _weather,
                 ),
                 onTap: () => _openPlantDetail(plant),
                 onQuickWater: () => _quickWater(plant),

@@ -6,6 +6,60 @@ part of 'garden_models.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+GardenWeatherInfo _$GardenWeatherInfoFromJson(Map<String, dynamic> json) =>
+    GardenWeatherInfo(
+      city: json['city'] as String? ?? '',
+      temperature: (json['temperature'] as num?)?.toDouble(),
+      humidity: (json['humidity'] as num?)?.toDouble(),
+    );
+
+Map<String, dynamic> _$GardenWeatherInfoToJson(GardenWeatherInfo instance) =>
+    <String, dynamic>{
+      'city': instance.city,
+      'temperature': instance.temperature,
+      'humidity': instance.humidity,
+    };
+
+WateringReminder _$WateringReminderFromJson(Map<String, dynamic> json) =>
+    WateringReminder(
+      status: json['status'] as String? ?? 'upcoming',
+      daysUntilDue: (json['days_until_due'] as num?)?.toInt(),
+      nextDueDate: json['next_due_date'] == null
+          ? null
+          : DateTime.parse(json['next_due_date'] as String),
+      reason: json['reason'] as String? ?? '',
+    );
+
+Map<String, dynamic> _$WateringReminderToJson(WateringReminder instance) =>
+    <String, dynamic>{
+      'status': instance.status,
+      'days_until_due': instance.daysUntilDue,
+      'next_due_date': instance.nextDueDate?.toIso8601String(),
+      'reason': instance.reason,
+    };
+
+GardenRemindersResponse _$GardenRemindersResponseFromJson(
+  Map<String, dynamic> json,
+) => GardenRemindersResponse(
+  weather: json['weather'] == null
+      ? null
+      : GardenWeatherInfo.fromJson(json['weather'] as Map<String, dynamic>),
+  dueCount: (json['due_count'] as num?)?.toInt() ?? 0,
+  reminders:
+      (json['reminders'] as List<dynamic>?)
+          ?.map((e) => WateringReminder.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
+);
+
+Map<String, dynamic> _$GardenRemindersResponseToJson(
+  GardenRemindersResponse instance,
+) => <String, dynamic>{
+  'weather': instance.weather,
+  'due_count': instance.dueCount,
+  'reminders': instance.reminders,
+};
+
 GardenPlant _$GardenPlantFromJson(Map<String, dynamic> json) => GardenPlant(
   id: (json['id'] as num).toInt(),
   plantId: json['plant_id'] as String,
@@ -17,6 +71,13 @@ GardenPlant _$GardenPlantFromJson(Map<String, dynamic> json) => GardenPlant(
   dateAdded: json['date_added'] == null
       ? null
       : DateTime.parse(json['date_added'] as String),
+  wateringIntervalDays: (json['watering_interval_days'] as num?)?.toInt() ?? 3,
+  isOutdoor: json['is_outdoor'] as bool? ?? false,
+  wateringReminder: json['watering_reminder'] == null
+      ? null
+      : WateringReminder.fromJson(
+          json['watering_reminder'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$GardenPlantToJson(GardenPlant instance) =>
@@ -29,6 +90,9 @@ Map<String, dynamic> _$GardenPlantToJson(GardenPlant instance) =>
       'nickname': instance.nickname,
       'notes': instance.notes,
       'date_added': instance.dateAdded?.toIso8601String(),
+      'watering_interval_days': instance.wateringIntervalDays,
+      'is_outdoor': instance.isOutdoor,
+      'watering_reminder': instance.wateringReminder,
     };
 
 CareActivity _$CareActivityFromJson(Map<String, dynamic> json) => CareActivity(

@@ -59,6 +59,7 @@ class ApiConfig {
   // My Garden & Care Log (PIC: Kaysan Salman Ali Kusumah)
   static const String myGarden = '/api/my-garden/';
   static String myGardenDetail(Object id) => '/api/my-garden/$id/';
+  static const String myGardenReminders = '/api/my-garden/reminders/';
   static const String careLogs = '/api/care-logs/';
   static String careLogDetail(Object id) => '/api/care-logs/$id/';
 

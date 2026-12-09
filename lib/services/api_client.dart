@@ -496,15 +496,20 @@ class ApiClient {
     required String plantId,
     String nickname = '',
     String notes = '',
+    int? wateringIntervalDays,
+    bool? isOutdoor,
   }) async {
+    final payload = <String, dynamic>{
+      'plant_id': plantId,
+      'nickname': nickname.trim(),
+      'notes': notes.trim(),
+      'watering_interval_days': ?wateringIntervalDays,
+      'is_outdoor': ?isOutdoor,
+    };
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.myGarden),
       headers: _headers(token: token, json: true),
-      body: jsonEncode({
-        'plant_id': plantId,
-        'nickname': nickname.trim(),
-        'notes': notes.trim(),
-      }),
+      body: jsonEncode(payload),
     );
     _ensureSuccess(response);
 
@@ -516,10 +521,14 @@ class ApiClient {
     required String token,
     String? nickname,
     String? notes,
+    int? wateringIntervalDays,
+    bool? isOutdoor,
   }) async {
     final payload = <String, dynamic>{
       if (nickname != null) 'nickname': nickname.trim(),
       if (notes != null) 'notes': notes.trim(),
+      'watering_interval_days': ?wateringIntervalDays,
+      'is_outdoor': ?isOutdoor,
     };
 
     final response = await _client.patch(
@@ -530,6 +539,23 @@ class ApiClient {
     _ensureSuccess(response);
 
     return GardenPlant.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// Mengambil ringkasan cuaca & pengingat penyiraman adaptif.
+  Future<GardenRemindersResponse> getGardenReminders({
+    required String token,
+  }) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.myGardenReminders),
+      headers: _headers(token: token),
+    );
+    _ensureSuccess(response);
+
+    final decoded = _decode(response);
+    if (decoded is! Map<String, dynamic>) {
+      return const GardenRemindersResponse();
+    }
+    return GardenRemindersResponse.fromJson(decoded);
   }
 
   Future<void> removeGardenPlant(int id, {required String token}) async {

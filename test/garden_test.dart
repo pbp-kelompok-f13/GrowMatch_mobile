@@ -10,6 +10,7 @@ import 'package:growmatch_mobile/modules/garden/screens/edit_plant_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/garden_plant_detail_page.dart';
 import 'package:growmatch_mobile/modules/garden/screens/my_garden_page.dart';
 import 'package:growmatch_mobile/modules/garden/widgets/add_plant_sheet.dart';
+import 'package:growmatch_mobile/modules/garden/widgets/garden_weather_banner.dart';
 import 'package:growmatch_mobile/modules/garden/widgets/care_log_filters.dart';
 import 'package:growmatch_mobile/services/api_client.dart';
 import 'package:growmatch_mobile/services/auth_state.dart';
@@ -531,6 +532,76 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(addedPlantId, 'plant-uuid-2');
+    });
+
+    test('weather-aware reminder accelerates in hot weather and delays humid outdoor', () {
+      final now = DateTime(2026, 12, 8, 12, 0);
+      final wateredTwoDaysAgo = CareActivity.fromJson({
+        ..._sampleCareActivityJson(activityType: 'watering'),
+        'activity_date': DateTime(2026, 12, 6, 8, 0).toUtc().toIso8601String(),
+      });
+
+      final indoorPlant = GardenPlant.fromJson({
+        ..._sampleGardenPlantJson(),
+        'watering_interval_days': 3,
+        'is_outdoor': false,
+      });
+
+      final hotWeather = const GardenWeatherInfo(
+        city: 'Jakarta',
+        temperature: 34.0,
+        humidity: 48.0,
+      );
+      final hotStatus = GardenPlantCareStatus.fromPlantAndActivities(
+        plant: indoorPlant,
+        activities: [wateredTwoDaysAgo],
+        weather: hotWeather,
+        now: now,
+      );
+      expect(hotStatus.needsWatering, isTrue);
+      expect(hotStatus.statusLabel, 'Due today · Hot weather');
+
+      final outdoorPlant = GardenPlant.fromJson({
+        ..._sampleGardenPlantJson(),
+        'watering_interval_days': 2,
+        'is_outdoor': true,
+      });
+      final humidWeather = const GardenWeatherInfo(
+        city: 'Bogor',
+        temperature: 26.0,
+        humidity: 90.0,
+      );
+      final humidStatus = GardenPlantCareStatus.fromPlantAndActivities(
+        plant: outdoorPlant,
+        activities: [wateredTwoDaysAgo],
+        weather: humidWeather,
+        now: now,
+      );
+      expect(humidStatus.needsWatering, isFalse);
+      expect(humidStatus.isWeatherDelayed, isTrue);
+      expect(humidStatus.statusLabel, 'Delayed · Humid weather');
+    });
+
+    testWidgets('GardenWeatherBanner displays local weather and due count', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: GardenWeatherBanner(
+              weather: GardenWeatherInfo(
+                city: 'Jakarta',
+                temperature: 33.5,
+                humidity: 50.0,
+              ),
+              dueCount: 2,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Jakarta · 34°C · 50% RH'), findsOneWidget);
+      expect(find.text('2 plants need watering today'), findsOneWidget);
     });
   });
 }

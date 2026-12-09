@@ -19,6 +19,8 @@ class EditPlantPage extends StatefulWidget {
 class _EditPlantPageState extends State<EditPlantPage> {
   late final TextEditingController _nicknameController;
   late final TextEditingController _notesController;
+  late int _wateringIntervalDays;
+  late bool _isOutdoor;
 
   bool _isSaving = false;
   String? _error;
@@ -30,6 +32,8 @@ class _EditPlantPageState extends State<EditPlantPage> {
       text: widget.gardenPlant.nickname,
     );
     _notesController = TextEditingController(text: widget.gardenPlant.notes);
+    _wateringIntervalDays = widget.gardenPlant.wateringIntervalDays.clamp(1, 30);
+    _isOutdoor = widget.gardenPlant.isOutdoor;
   }
 
   @override
@@ -58,6 +62,8 @@ class _EditPlantPageState extends State<EditPlantPage> {
         token: token,
         nickname: _nicknameController.text.trim(),
         notes: _notesController.text.trim(),
+        wateringIntervalDays: _wateringIntervalDays,
+        isOutdoor: _isOutdoor,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -239,6 +245,87 @@ class _EditPlantPageState extends State<EditPlantPage> {
                             fontSize: 11,
                             color: GrowMatchColors.primary50,
                           ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Watering Interval',
+                          style: TextStyle(
+                            fontFamily: GrowMatchTheme.bodyFont,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: GrowMatchColors.primaryBase,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            IconButton.outlined(
+                              onPressed: _wateringIntervalDays > 1
+                                  ? () => setState(
+                                        () => _wateringIntervalDays--,
+                                      )
+                                  : null,
+                              icon: const Icon(Icons.remove, size: 18),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Text(
+                                _wateringIntervalDays == 1
+                                    ? 'Every day'
+                                    : 'Every $_wateringIntervalDays days',
+                                style: const TextStyle(
+                                  fontFamily: GrowMatchTheme.bodyFont,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: GrowMatchColors.primaryBase,
+                                ),
+                              ),
+                            ),
+                            IconButton.outlined(
+                              onPressed: _wateringIntervalDays < 30
+                                  ? () => setState(
+                                        () => _wateringIntervalDays++,
+                                      )
+                                  : null,
+                              icon: const Icon(Icons.add, size: 18),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Outdoor plant',
+                                    style: TextStyle(
+                                      fontFamily: GrowMatchTheme.bodyFont,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: GrowMatchColors.primaryBase,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Automatically delays watering reminders during humid or rainy weather.',
+                                    style: TextStyle(
+                                      fontFamily: GrowMatchTheme.bodyFont,
+                                      fontSize: 11,
+                                      color: GrowMatchColors.primary50,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Switch.adaptive(
+                              value: _isOutdoor,
+                              onChanged: (value) =>
+                                  setState(() => _isOutdoor = value),
+                            ),
+                          ],
                         ),
                       ],
                     ),
