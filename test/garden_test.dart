@@ -710,5 +710,86 @@ void main() {
       expect(bulkWateredZone, 'balcony');
       expect(find.text('Watered 1 plant in Balcony!'), findsOneWidget);
     });
+
+    test('GardenRemindersResponse parses nested watering_reminder wrapper from backend', () {
+      final response = GardenRemindersResponse.fromJson({
+        'weather': {
+          'city': 'Jakarta',
+          'temperature': 33.2,
+          'humidity': 50.0,
+        },
+        'due_count': 1,
+        'reminders': [
+          {
+            'garden_plant_id': 7,
+            'plant_name': 'Monstera',
+            'watering_reminder': {
+              'status': 'due_today',
+              'days_until_due': 0,
+              'next_due_date': '2026-12-09T00:00:00Z',
+              'reason': 'Hot & dry — water sooner',
+            },
+          },
+          {
+            'garden_plant_id': 8,
+            'status': 'upcoming',
+            'days_until_due': 2,
+            'reason': 'Next watering in 2d',
+          },
+        ],
+      });
+
+      expect(response.weather?.city, 'Jakarta');
+      expect(response.dueCount, 1);
+      expect(response.reminders, hasLength(2));
+      expect(response.reminders.first.gardenPlantId, 7);
+      expect(response.reminders.first.status, 'due_today');
+      expect(response.reminders.first.isDueNow, isTrue);
+      expect(response.reminders.first.reason, 'Hot & dry — water sooner');
+      expect(response.reminders.last.gardenPlantId, 8);
+      expect(response.reminders.last.status, 'upcoming');
+      expect(response.reminders.last.daysUntilDue, 2);
+    });
+
+    testWidgets('GrowthJournalPage hides Before vs Latest card when only one photo exists', (
+      tester,
+    ) async {
+      final singlePhotoJson = {
+        ..._sampleCareActivityJson(id: 31, activityType: 'watering'),
+        'activity_date': DateTime(2026, 12, 8).toUtc().toIso8601String(),
+        'photo_url': 'https://example.com/only.jpg',
+        'notes': 'First photo logged',
+      };
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path.contains('/api/care-logs/growth/')) {
+            return http.Response(
+              jsonEncode({
+                'garden_plant_id': 1,
+                'plant_name': 'Terrace Alocasia',
+                'first_photo': singlePhotoJson,
+                'latest_photo': singlePhotoJson,
+                'entries': [singlePhotoJson],
+              }),
+              200,
+            );
+          }
+          return http.Response('{}', 404);
+        }),
+      );
+      final plant = GardenPlant.fromJson(_sampleGardenPlantJson());
+
+      await tester.pumpWidget(
+        _wrap(
+          apiClient: api,
+          child: GrowthJournalPage(gardenPlant: plant),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('BEFORE VS LATEST'), findsNothing);
+      expect(find.text('Timeline (1 photo)'), findsOneWidget);
+      expect(find.text('First photo logged'), findsOneWidget);
+    });
   });
 }
