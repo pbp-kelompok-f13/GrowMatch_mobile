@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../config/routes.dart';
 import '../config/theme.dart';
+import '../services/auth_state.dart';
 
 class GrowMatchDrawer extends StatelessWidget {
   const GrowMatchDrawer({
@@ -23,8 +25,40 @@ class GrowMatchDrawer extends StatelessWidget {
     Navigator.of(context).pushNamed(routeName);
   }
 
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Log Out'),
+        content: const Text(
+          'Are you sure you want to log out of your account?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: GrowMatchColors.accent80,
+            ),
+            child: const Text('Log Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    Navigator.of(context).pop();
+    await context.read<AuthState>().logout();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = context.watch<AuthState>().isLoggedIn;
+
     return Drawer(
       backgroundColor: GrowMatchColors.paper,
       child: SafeArea(
@@ -48,6 +82,7 @@ class GrowMatchDrawer extends StatelessWidget {
                 ),
               ),
             ),
+
             _DrawerItem(
               icon: Icons.home_outlined,
               label: 'Home',
@@ -78,7 +113,9 @@ class GrowMatchDrawer extends StatelessWidget {
               selected: selectedTabIndex == 4,
               onTap: () => _navigateTab(context, 4),
             ),
+
             const Divider(indent: 16, endIndent: 16),
+
             _DrawerItem(
               icon: Icons.water_drop_outlined,
               label: 'Care Log',
@@ -89,17 +126,27 @@ class GrowMatchDrawer extends StatelessWidget {
               label: 'Plant Reviews',
               onTap: () => _navigateRoute(context, AppRoutes.reviews),
             ),
+
             const Divider(indent: 16, endIndent: 16),
-            _DrawerItem(
-              icon: Icons.login_rounded,
-              label: 'Login',
-              onTap: () => _navigateRoute(context, AppRoutes.login),
-            ),
-            _DrawerItem(
-              icon: Icons.person_add_outlined,
-              label: 'Register',
-              onTap: () => _navigateRoute(context, AppRoutes.register),
-            ),
+
+            if (isLoggedIn)
+              _DrawerItem(
+                icon: Icons.logout_rounded,
+                label: 'Log Out',
+                onTap: () => _confirmLogout(context),
+              )
+            else ...[
+              _DrawerItem(
+                icon: Icons.login_rounded,
+                label: 'Login',
+                onTap: () => _navigateRoute(context, AppRoutes.login),
+              ),
+              _DrawerItem(
+                icon: Icons.person_add_outlined,
+                label: 'Register',
+                onTap: () => _navigateRoute(context, AppRoutes.register),
+              ),
+            ],
           ],
         ),
       ),
