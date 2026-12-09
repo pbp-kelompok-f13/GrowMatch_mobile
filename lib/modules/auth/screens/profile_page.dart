@@ -360,20 +360,60 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  // Login prompt when user is not authenticated
+  Widget _buildLoginPrompt() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.person_outline_rounded,
+              size: 64,
+              color: GrowMatchColors.primary40,
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'You are not logged in. Please log in to view your profile.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: GrowMatchTheme.bodyFont,
+                fontSize: 15,
+                color: GrowMatchColors.primaryBase,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: 180,
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.pushNamed(context, '/login');
+                },
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Log In'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: GrowMatchColors.primaryBase,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = context.watch<AuthState>();
 
     if (!authState.isLoggedIn) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'You are not logged in. Please log in to view your profile.',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+      return _buildLoginPrompt();
     }
 
     return FutureBuilder<Map<String, dynamic>>(
