@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../config/theme.dart';
 import '../../../services/api_client.dart';
 import '../../../services/auth_state.dart';
+import 'edit_profile_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -32,7 +33,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _refreshProfile() async {
     final token = context.read<AuthState>().token;
-
     if (token == null) return;
 
     setState(() {
@@ -43,6 +43,17 @@ class _ProfilePageState extends State<ProfilePage> {
       await _profileFuture;
     } catch (_) {
       // Error is displayed by FutureBuilder.
+    }
+  }
+
+  Future<void> _openEditProfile(Map<String, dynamic> profile) async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => EditProfilePage(profile: profile)),
+    );
+
+    if (updated == true && mounted) {
+      await _refreshProfile();
     }
   }
 
@@ -118,7 +129,6 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             const SizedBox(height: 12),
 
-            // Profile Avatar
             Container(
               width: 104,
               height: 104,
@@ -164,9 +174,9 @@ class _ProfilePageState extends State<ProfilePage> {
               textAlign: TextAlign.center,
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
 
-            // Profile Details
+            // Personal Information
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -223,6 +233,26 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
 
+            const SizedBox(height: 20),
+
+            // Edit Profile Button
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: () => _openEditProfile(profile),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit Profile'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: GrowMatchColors.primaryBase,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+
             const SizedBox(height: 24),
 
             Text(
@@ -247,32 +277,12 @@ class _ProfilePageState extends State<ProfilePage> {
     final authState = context.watch<AuthState>();
 
     if (!authState.isLoggedIn) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.person_outline,
-                size: 64,
-                color: GrowMatchColors.primary40,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'You are not logged in',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: GrowMatchColors.primaryBase,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Please log in to view your profile.',
-                textAlign: TextAlign.center,
-              ),
-            ],
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'You are not logged in. Please log in to view your profile.',
+            textAlign: TextAlign.center,
           ),
         ),
       );
