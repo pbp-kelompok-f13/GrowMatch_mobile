@@ -5,6 +5,7 @@ import '../../../config/theme.dart';
 import '../../../services/api_client.dart';
 import '../../../services/auth_state.dart';
 import 'edit_profile_page.dart';
+import 'change_password_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -55,6 +56,13 @@ class _ProfilePageState extends State<ProfilePage> {
     if (updated == true && mounted) {
       await _refreshProfile();
     }
+  }
+
+  Future<void> _openChangePassword() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ChangePasswordPage()),
+    );
   }
 
   String _getInitials(String username) {
@@ -129,6 +137,7 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             const SizedBox(height: 12),
 
+            // Profile Avatar
             Container(
               width: 104,
               height: 104,
@@ -150,6 +159,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
             const SizedBox(height: 20),
 
+            // Profile Label
             Text(
               'MY PROFILE',
               style: TextStyle(
@@ -163,6 +173,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
             const SizedBox(height: 8),
 
+            // Username
             Text(
               username,
               style: TextStyle(
@@ -253,8 +264,29 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
 
+            const SizedBox(height: 12),
+
+            // Change Password Button
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: _openChangePassword,
+                icon: const Icon(Icons.lock_outline, size: 18),
+                label: const Text('Change Password'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: GrowMatchColors.primaryBase,
+                  side: const BorderSide(color: GrowMatchColors.primaryBase),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+
             const SizedBox(height: 24),
 
+            // Footer
             Text(
               'Your growing journey starts here.',
               style: TextStyle(
