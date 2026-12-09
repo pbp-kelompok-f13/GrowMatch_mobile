@@ -60,7 +60,7 @@ class ApiException implements Exception {
     return null;
   }
 
-  /// Per-field messages from a 400 response, e.g. `{'image': 'Upload a JPG…'}`.
+  /// Per-field messages from a 400 response.
   Map<String, String> get fieldErrors {
     try {
       final body = jsonDecode(message);
@@ -131,6 +131,60 @@ class ApiClient {
       ApiConfig.uri(ApiConfig.authLogout),
       headers: _headers(token: token),
     );
+    _ensureSuccess(response);
+  }
+
+  /// Retrieves the signed-in user's profile.
+  Future<Map<String, dynamic>> getProfile({required String token}) async {
+    final response = await _client.get(
+      ApiConfig.uri(ApiConfig.profile),
+      headers: _headers(token: token),
+    );
+
+    _ensureSuccess(response);
+    return _decode(response) as Map<String, dynamic>;
+  }
+
+  /// Updates the signed-in user's profile.
+  Future<Map<String, dynamic>> updateProfile({
+    required String token,
+    String? username,
+    String? email,
+    String? location,
+    String? bio,
+  }) async {
+    final payload = <String, dynamic>{
+      if (username != null) 'username': username.trim(),
+      if (email != null) 'email': email.trim(),
+      if (location != null) 'location': location.trim(),
+      if (bio != null) 'bio': bio.trim(),
+    };
+
+    final response = await _client.patch(
+      ApiConfig.uri(ApiConfig.profile),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode(payload),
+    );
+
+    _ensureSuccess(response);
+    return _decode(response) as Map<String, dynamic>;
+  }
+
+  /// Changes the signed-in user's password.
+  Future<void> changePassword({
+    required String token,
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final response = await _client.post(
+      ApiConfig.uri(ApiConfig.changePassword),
+      headers: _headers(token: token, json: true),
+      body: jsonEncode({
+        'old_password': oldPassword,
+        'new_password': newPassword,
+      }),
+    );
+
     _ensureSuccess(response);
   }
 
@@ -225,9 +279,7 @@ class ApiClient {
 
   /// Adds a catalog plant to the signed-in user's garden.
   ///
-  /// Expects `POST /api/my-garden/` with `{"plant": "<uuid>"}` (see
-  /// [ApiConfig.myGarden]). Callers should treat 404/405 as "the garden API is
-  /// not available yet".
+  /// Expects POST /api/my-garden/ with {"plant": "<uuid>"}.
   Future<void> addToGarden(String plantId, {required String token}) async {
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.myGarden),
@@ -375,9 +427,9 @@ class ApiClient {
   }) async {
     final payload = <String, dynamic>{
       if (locationName != null) 'location_name': locationName.trim(),
-      'space_type': ?spaceType,
-      'watering_frequency': ?wateringFrequency,
-      'experience_level': ?experienceLevel,
+      if (spaceType != null) 'space_type': spaceType,
+      if (wateringFrequency != null) 'watering_frequency': wateringFrequency,
+      if (experienceLevel != null) 'experience_level': experienceLevel,
     };
 
     final response = await _client.patch(
@@ -392,10 +444,7 @@ class ApiClient {
     );
   }
 
-  Future<void> deleteRecommendation(
-    String id, {
-    required String token,
-  }) async {
+  Future<void> deleteRecommendation(String id, {required String token}) async {
     final response = await _client.delete(
       ApiConfig.uri(ApiConfig.recommendationDetail(id)),
       headers: _headers(token: token),
@@ -472,6 +521,7 @@ class ApiClient {
       if (nickname != null) 'nickname': nickname.trim(),
       if (notes != null) 'notes': notes.trim(),
     };
+
     final response = await _client.patch(
       ApiConfig.uri(ApiConfig.myGardenDetail(id)),
       headers: _headers(token: token, json: true),
@@ -539,12 +589,13 @@ class ApiClient {
     String? notes,
   }) async {
     final payload = <String, dynamic>{
-      'garden_plant': ?gardenPlantId,
-      'activity_type': ?activityType,
+      if (gardenPlantId != null) 'garden_plant': gardenPlantId,
+      if (activityType != null) 'activity_type': activityType,
       if (activityDate != null)
         'activity_date': activityDate.toUtc().toIso8601String(),
       if (notes != null) 'notes': notes.trim(),
     };
+
     final response = await _client.patch(
       ApiConfig.uri(ApiConfig.careLogDetail(id)),
       headers: _headers(token: token, json: true),
