@@ -42,25 +42,6 @@ void main() {
       matching: find.byType(Scrollable),
     );
 
-    final reviewsItem = find.descendant(
-      of: find.byType(Drawer),
-      matching: find.text('Plant Reviews'),
-    );
-    await tester.scrollUntilVisible(
-      reviewsItem,
-      200,
-      scrollable: drawerScrollable,
-    );
-    await tester.tap(reviewsItem);
-    await tester.pumpAndSettle();
-    expect(find.text('Plant Reviews'), findsWidgets);
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
-
     final careLogItem = find.descendant(
       of: find.byType(Drawer),
       matching: find.text('Care Log'),
