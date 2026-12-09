@@ -1,4 +1,5 @@
 import 'plant.dart';
+import 'dart:convert';
 
 /// What the add/edit form sends to the API (not part of the JSON model).
 ///
@@ -62,7 +63,7 @@ class PlantDraft {
   /// JSON body for create (POST) and edit (PATCH).
   ///
   /// Every field is sent, so a field the user emptied is cleared on the
-  /// server. `image_url` is not sent: images are not editable from the app yet.
+  /// server. `image_url` is not sent: uploads use the separate multipart `image` field.
   Map<String, dynamic> toJson() => {
     'name': name.trim(),
     'scientific_name': scientificName.trim(),
@@ -77,4 +78,24 @@ class PlantDraft {
     'growth_rate': growthRate.trim(),
     'maintenance': maintenance.trim(),
   };
+
+  /// Fields for multipart/form-data.
+  Map<String, String> toMultipartFields() {
+    final fields = <String, String>{
+      'name': name.trim(),
+      'scientific_name': scientificName.trim(),
+      'description': description.trim(),
+      'sunlight': sunlight.trim(),
+      'watering': watering.trim(),
+      'difficulty': difficulty.trim(),
+      'watering_interval': wateringInterval.trim(),
+      'growth_rate': growthRate.trim(),
+      'maintenance': maintenance.trim(),
+      'soil': jsonEncode(splitList(soil)),
+      'propagation': jsonEncode(splitList(propagation)),
+      'pruning_month': jsonEncode(splitList(pruningMonth)),
+    };
+
+    return fields;
+  }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../config/api_config.dart';
 import '../../../config/theme.dart';
 import 'catalog_style.dart';
 
@@ -121,8 +122,11 @@ class PlantImage extends StatelessWidget {
     final address = url.trim();
     if (address.isEmpty) return _Placeholder(label: label);
 
+    final uri = Uri.tryParse(address);
+    final imageUrl = uri != null && uri.hasScheme ? address : ApiConfig.url(address);
+
     return Image.network(
-      address,
+      imageUrl,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,

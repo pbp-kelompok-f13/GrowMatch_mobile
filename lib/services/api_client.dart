@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../config/api_config.dart';
 import '../modules/catalog/models/plant.dart';
@@ -240,7 +241,33 @@ class ApiClient {
   }
 
   /// Staff only. Creates a new plant in the catalog.
-  Future<Plant> createPlant(PlantDraft draft, {required String token}) async {
+  Future<Plant> createPlant(
+    PlantDraft draft, {
+    required String token,
+    XFile? image,
+  }) async {
+    if (image != null) {
+      final request = http.MultipartRequest(
+        'POST',
+        ApiConfig.uri(ApiConfig.plants),
+      )
+        ..headers.addAll(_headers(token: token))
+        ..fields.addAll(draft.toMultipartFields())
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            await image.readAsBytes(),
+            filename: image.name,
+          ),
+        );
+
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      _ensureSuccess(response);
+
+      return Plant.fromJson(_decode(response) as Map<String, dynamic>);
+    }
+
     final response = await _client.post(
       ApiConfig.uri(ApiConfig.plants),
       headers: _headers(token: token, json: true),
@@ -256,7 +283,30 @@ class ApiClient {
     String id,
     PlantDraft draft, {
     required String token,
+    XFile? image,
   }) async {
+    if (image != null) {
+      final request = http.MultipartRequest(
+        'PATCH',
+        ApiConfig.uri(ApiConfig.plantDetail(id)),
+      )
+        ..headers.addAll(_headers(token: token))
+        ..fields.addAll(draft.toMultipartFields())
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            await image.readAsBytes(),
+            filename: image.name,
+          ),
+        );
+
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      _ensureSuccess(response);
+
+      return Plant.fromJson(_decode(response) as Map<String, dynamic>);
+    }
+
     final response = await _client.patch(
       ApiConfig.uri(ApiConfig.plantDetail(id)),
       headers: _headers(token: token, json: true),
